@@ -20,7 +20,8 @@ import (
 )
 
 // udfSession opens a session on the engine selected the way TestQueryBatchWithCore
-// selects it, and skips unless that engine can register scalar functions.
+// selects it. Like the parameter ABI there, a selected library must be able to
+// register scalar functions; the static binding cannot yet, so it skips.
 func udfSession(t *testing.T) *chdb.Session {
 	t.Helper()
 	path := os.Getenv("CHDB_ARROW_TEST_LIB")
@@ -41,7 +42,10 @@ func udfSession(t *testing.T) *chdb.Session {
 		t.Fatal(err)
 	}
 	if !capabilities.ScalarFunctions {
-		t.Skipf("engine %q lacks the scalar function ABI", capabilities.EngineVersion)
+		if static {
+			t.Skipf("the static binding does not register scalar functions yet (engine %q)", capabilities.EngineVersion)
+		}
+		t.Fatalf("engine %q lacks the scalar function ABI", capabilities.EngineVersion)
 	}
 	return sess
 }
