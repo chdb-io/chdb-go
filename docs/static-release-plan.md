@@ -10,10 +10,10 @@ There are three phases (`-phase`):
 | Layer | `validation` (CI only) | `public-rc` | `release` (stable) |
 | --- | --- | --- | --- |
 | Module prefix | `static-ci.example/chdb` | `go.chdb.io/chdb` | `go.chdb.io/chdb` |
-| chdb-core | v26.11.2-rc.1 | v26.11.2-rc.1 | next stable chdb-core, re-pinned and re-validated |
-| Root bindings | v2.5.0-rc.2 (checkout snapshot) | v2.5.0-rc.2 (published tag) | v2.5.0 |
-| Arrow module tag | v2/arrow/v0.1.0-rc.1 (checkout snapshot) | v2/arrow/v0.1.0-rc.1 (published tag) | v2/arrow/v0.1.0 |
-| Static engine module version | v0.261102.0-rc.1.1 | v0.261102.0-rc.1.1 | derived from the stable engine |
+| chdb-core | v26.11.2-rc.3 | v26.11.2-rc.3 | next stable chdb-core, re-pinned and re-validated |
+| Root bindings | v2.5.0-rc.3 (checkout snapshot) | v2.5.0-rc.3 (published tag) | v2.5.0 |
+| Arrow module tag | v2/arrow/v0.1.0-rc.2 (checkout snapshot) | v2/arrow/v0.1.0-rc.2 (published tag) | v2/arrow/v0.1.0 |
+| Static engine module version | v0.261102.0-rc.3.1 | v0.261102.0-rc.3.1 | derived from the stable engine |
 
 `public-rc` uses the validation RC versions at the permanent namespace, so the
 public RC depends on exactly what CI validated. It accepts only a prerelease
@@ -79,11 +79,12 @@ for development. Outputs must not exist and must be outside the checkout.
 1. Push a reviewed source commit to a dedicated test branch and pass the
    four-platform native CI; it is required before a complete release.
    A Git push needs fresh confirmation and uploads temporary Actions artifacts.
-2. After the static adapter is on main, publish the root `v2.5.0-rc.2` tag from
-   it, then the `v2/arrow/v0.1.0-rc.1` tag. (`v2.5.0-rc.1` already exists and
-   predates the static adapter, so it cannot serve.) Arrow's checked-in
-   dependency is prepared for root `v2.5.0-rc.2`; an external Arrow RC must
-   resolve the published root without a workspace or `replace`.
+2. After the static adapter is on main, publish the root `v2.5.0-rc.3` tag from
+   it, then the `v2/arrow/v0.1.0-rc.2` tag. (`v2.5.0-rc.2` already exists and
+   carries the v26.11.2-rc.1 header, so it cannot serve this engine.) Arrow's
+   checked-in dependency still names root `v2.5.0-rc.2`; move it to
+   `v2.5.0-rc.3` once that tag exists, so that an external Arrow RC resolves the
+   published root without a workspace or `replace`.
 3. Validate the final domain with a newly generated tiny probe. The previous
    `*.vercel.app` report is not acceptance evidence for `go.chdb.io`. Domain
    attachment/DNS, Blob upload and discovery deployment are separate writes.
@@ -92,7 +93,7 @@ for development. Outputs must not exist and must be outside the checkout.
    size and native tests when adding those bytes.
 5. Package/assemble the public RC with `-phase public-rc -notices
    /absolute/prepared/materials`. Its static entry requires the published
-   `v2.5.0-rc.2`. Upload and deploy it only after exact, separately confirmed
+   `v2.5.0-rc.3`. Upload and deploy it only after exact, separately confirmed
    inventories, then run the public cold-cache, default proxy/checksum and
    offline acceptance on all four targets.
 6. After RC acceptance and a stable chdb-core release, re-pin
@@ -108,8 +109,8 @@ for development. Outputs must not exist and must be outside the checkout.
    bundle and supported runners before announcing it as available to users.
 
 The stable static version is immutable. Do not first publish
-a static version requiring `v2.5.0-rc.2`, then overwrite its ZIP or go.mod to
-require `v2.5.0`. The public RC (`v0.261102.0-rc.1.1`, requiring the root RC)
+a static version requiring `v2.5.0-rc.3`, then overwrite its ZIP or go.mod to
+require `v2.5.0`. The public RC (`v0.261102.0-rc.3.1`, requiring the root RC)
 and the stable release (a stable engine version, requiring `v2.5.0`) are
 different versions at the permanent path; neither replaces the other. Fixes after that publication need a new packaging revision.
 

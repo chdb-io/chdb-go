@@ -185,6 +185,16 @@ func bindStatic() error {
 	chdbStreamFetchArrow = func(conn unsafe.Pointer, r *chdb_result, stream unsafe.Pointer) int32 {
 		return int32(C.chdb_stream_fetch_arrow(staticConn(conn), (*C.chdb_result)(unsafe.Pointer(r)), C.chdb_arrow_stream(stream)))
 	}
+	chdbCreateScalarFunction = func(conn unsafe.Pointer, name string, options unsafe.Pointer) *chdb_result {
+		p, free := staticCString(name)
+		defer free()
+		return staticResult(C.chdb_create_scalar_function(staticConn(conn), p, (*C.chdb_scalar_function_options)(options)))
+	}
+	chdbDropScalarFunction = func(conn unsafe.Pointer, name string) *chdb_result {
+		p, free := staticCString(name)
+		defer free()
+		return staticResult(C.chdb_drop_scalar_function(staticConn(conn), p))
+	}
 	chdbBackupDatabaseN = func(conn unsafe.Pointer, db *byte, dl uint, path *byte, pl uint, base *byte, bl uint) *chdb_result {
 		return staticResult(C.chdb_backup_database_n(staticConn(conn), staticBytes(db, dl), C.size_t(dl),
 			staticBytes(path, pl), C.size_t(pl), staticBytes(base, bl), C.size_t(bl)))

@@ -1,13 +1,13 @@
 {
-  "engine": "v26.11.2-rc.1",
+  "engine": "v26.11.2-rc.3",
   "packaging": 1,
-  "time": "2026-11-20T00:00:00Z",
-  "header_sha256": "dee46580f8fb1034763ecd2be4d163efd402f7bcec259eee03991cd62e91de99",
-  "source_commit": "59a7f688d1fc8d895115e104f09a2c4071490d6a",
+  "time": "2026-12-01T00:00:00Z",
+  "header_sha256": "eccb69d3b3642a7d04cdffacbe31d1420d933f6bfa4b41d16ccf85e95b4f568c",
+  "source_commit": "eb9986c3ee39afc7665b734d8daabc57d481b833",
   "platforms": {
-    "darwin-arm64": {"asset": "macos-arm64-libchdb-static.tar.gz", "sha256": "c60fa51f4e6d4538441ab9372b4c9b38d235af015d5bc3c40c896e7c79642b64"},
-    "darwin-amd64": {"asset": "macos-x86_64-libchdb-static.tar.gz", "sha256": "c9c160467da5a1a63775d627de05fb20fd697a163f78f8bde518eed7d299b726"},
-    "linux-amd64": {"asset": "linux-x86_64-libchdb-static-split.tar.gz", "sha256": "1843bd7e29dd79cc6acb6427099e9fff7793f433203f87bef6d249534cefe34b"},
-    "linux-arm64": {"asset": "linux-aarch64-libchdb-static-split.tar.gz", "sha256": "16020252214e4c025e6375d2e7137565b5863052b275f94537599fe8089562ae"}
+    "darwin-arm64": {"asset": "macos-arm64-libchdb-static.tar.gz", "sha256": "2f536ea9f9646e86b5df447e1ab806d408b8f12b68bed16df2efe707ad025fe6"},
+    "darwin-amd64": {"asset": "macos-x86_64-libchdb-static.tar.gz", "sha256": "fae21dc11838c689d92382cc518b54d1909766771442248bf368aa573b34eb75"},
+    "linux-amd64": {"asset": "linux-x86_64-libchdb-static-split.tar.gz", "sha256": "27b9133f4f948bc086204b1e7901a382557139b26d2eaea6a786037de02c3088"},
+    "linux-arm64": {"asset": "linux-aarch64-libchdb-static-split.tar.gz", "sha256": "4b1dc1dd991878554fede97621c606b070c467fc00801abaddafa1c425298fe6"}
   }
 }

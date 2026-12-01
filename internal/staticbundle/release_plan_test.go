@@ -30,7 +30,7 @@ func stablePlan(t *testing.T) PublicationPlan {
 
 func TestSelectedReleaseIdentities(t *testing.T) {
 	p, _ := selectedPlan(t)
-	if p.Prefix != "go.chdb.io/chdb" || p.SiteOrigin != "https://go.chdb.io" || p.StaticVersion != "v0.261102.0-rc.1.1" || p.Release.Bindings != "v2.5.0" || p.Release.Arrow != "v0.1.0" || p.Validation.Bindings != "v2.5.0-rc.2" || p.Validation.Arrow != "v0.1.0-rc.1" {
+	if p.Prefix != "go.chdb.io/chdb" || p.SiteOrigin != "https://go.chdb.io" || p.StaticVersion != "v0.261102.0-rc.3.1" || p.Release.Bindings != "v2.5.0" || p.Release.Arrow != "v0.1.0" || p.Validation.Bindings != "v2.5.0-rc.3" || p.Validation.Arrow != "v0.1.0-rc.2" {
 		t.Fatalf("unexpected selected release: %+v", p)
 	}
 	for _, c := range []struct {
@@ -39,8 +39,8 @@ func TestSelectedReleaseIdentities(t *testing.T) {
 		prefix string
 		root   string
 	}{
-		{p, PhaseValidation, "static-ci.example/chdb", "v2.5.0-rc.2"},
-		{p, PhasePublicRC, "go.chdb.io/chdb", "v2.5.0-rc.2"},
+		{p, PhaseValidation, "static-ci.example/chdb", "v2.5.0-rc.3"},
+		{p, PhasePublicRC, "go.chdb.io/chdb", "v2.5.0-rc.3"},
 		{stablePlan(t), PhaseRelease, "go.chdb.io/chdb", "v2.5.0"},
 	} {
 		prefix, versions, err := c.plan.Select(c.phase)

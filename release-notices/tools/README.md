@@ -40,14 +40,17 @@ alternative of a dual license applies, is a review decision recorded in the spec
 ```sh
 python3 release-notices/tools/generate.py \
   --core /path/to/chdb-core \
-  --spec release-notices/inputs/v26.11.2-rc.1/spec.json \
+  --spec release-notices/inputs/v26.11.2-rc.3/spec.json \
   --release static-release.json \
-  --packager-commit 55744f0a70a4a5336d501e7a5dba837436136a28 \
-  --verified release-notices/inputs/v26.11.2-rc.1/verified-urls.json \
-  --relinking release-notices/inputs/v26.11.2-rc.1/STATIC_RELINKING.md \
+  --packager-commit 14f22d2b6f2e9f6b3f8afa0c6209dbc8f7e01268 \
+  --verified release-notices/inputs/v26.11.2-rc.3/verified-urls.json \
+  --relinking release-notices/inputs/v26.11.2-rc.3/STATIC_RELINKING.md \
   --out /tmp/notices-check --records /tmp/notices-check.records.json
-cmp /tmp/notices-check/THIRD_PARTY_NOTICES.txt release-notices/v26.11.2-rc.1/THIRD_PARTY_NOTICES.txt
+cmp /tmp/notices-check/THIRD_PARTY_NOTICES.txt release-notices/v26.11.2-rc.3/THIRD_PARTY_NOTICES.txt
 ```
+
+An earlier release reproduces the same way from its own inputs, with the
+`static-release.json` of its packager commit (`git show <commit>:static-release.json`).
 
 `--core` is any chdb-core clone that has the core commit and the pinned submodule
 commits (`git submodule update` once; the working tree does not matter).

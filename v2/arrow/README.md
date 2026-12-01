@@ -308,8 +308,9 @@ with a NULL argument yields NULL without calling the executor. `Volatile`
 stops chDB from evaluating a call with constant arguments only once, and
 `BinaryStrings` passes `String` arguments as `[]byte` for data that is not
 valid UTF-8. An executor error or panic fails the query with its message.
-Registration needs a libchdb that reports `ScalarFunctions` in
-`GetCapabilities`; static `chdb_static` builds do not support it yet.
+Registration needs an engine that reports `ScalarFunctions` in
+`GetCapabilities`: chdb-core v26.11.2-rc.3 or later, loaded as libchdb or
+linked with `chdb_static`.
 
 ## Supported input and lifetime rules
 
