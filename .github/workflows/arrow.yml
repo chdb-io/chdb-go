@@ -33,7 +33,7 @@ jobs:
         os: [ubuntu-latest, macos-15]
     runs-on: ${{ matrix.os }}
     env:
-      CHDB_CORE_TAG: v26.11.1
+      CHDB_CORE_TAG: v26.11.2-rc.3
       CGO_ENABLED: '1'
       GH_TOKEN: ${{ github.token }}
     steps:
