@@ -40,23 +40,23 @@ jobs:
         include:
           - os: ubuntu-22.04
             asset: linux-x86_64-libchdb-static.tar.gz
-            sha256: 7f7ff849da2f8dea820fc3914d23697e8c49e7ca483600257b66945256c2896b
+            sha256: 3e511d64012cc60e9b15cd06c22c7cb731c00456599b86a2f64ff9893d56ae9b
             arch: x86_64
           - os: ubuntu-22.04-arm
             asset: linux-aarch64-libchdb-static.tar.gz
-            sha256: 87b0046248df34044d130d303194635528c69fd4a9f684ce0d5508c705bf1f06
+            sha256: 5530e541177885bdb09872fcfe3e3b97cf50fe02e0d0e98ab2fa8dc6833a5712
             arch: aarch64
           - os: macos-15
             asset: macos-arm64-libchdb-static.tar.gz
-            sha256: c60fa51f4e6d4538441ab9372b4c9b38d235af015d5bc3c40c896e7c79642b64
+            sha256: 2f536ea9f9646e86b5df447e1ab806d408b8f12b68bed16df2efe707ad025fe6
             arch: arm64
           - os: macos-15-intel
             asset: macos-x86_64-libchdb-static.tar.gz
-            sha256: c9c160467da5a1a63775d627de05fb20fd697a163f78f8bde518eed7d299b726
+            sha256: fae21dc11838c689d92382cc518b54d1909766771442248bf368aa573b34eb75
             arch: x86_64
     runs-on: ${{ matrix.os }}
     env:
-      CHDB_CORE_TAG: v26.11.2-rc.1
+      CHDB_CORE_TAG: v26.11.2-rc.3
       CHDB_REQUIRE_DURABLE_ABI: '1'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -84,7 +84,7 @@ jobs:
           tar -xzf "$ASSET"
           test -s libchdb.a
           test -s chdb.h
-          grep -Fq '#define CHDB_VERSION "26.11.2-rc.1"' chdb.h
+          grep -Fq '#define CHDB_VERSION "26.11.2-rc.3"' chdb.h
       - name: Build, exercise and audit the static executable
         run: |
           set -euo pipefail
