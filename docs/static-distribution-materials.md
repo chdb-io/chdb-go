@@ -34,14 +34,15 @@ readable and usable for local validation without them.
 
 ## Source provenance
 
-For v26.11.2-rc.1 the three files have been prepared from the core commit
-`59a7f688d1fc8d895115e104f09a2c4071490d6a` and its pinned submodules; their
-file records are in [static-v26.11.2-rc.1-inventory.json](compliance/static-v26.11.2-rc.1-inventory.json).
+For v26.11.2-rc.3 the three files have been prepared from the core commit
+`eb9986c3ee39afc7665b734d8daabc57d481b833` and its pinned submodules; their
+file records are in [static-v26.11.2-rc.3-inventory.json](compliance/static-v26.11.2-rc.3-inventory.json).
 Every pinned submodule commit was confirmed reachable at its `.gitmodules` URL.
 Source is delivered as those exact commits at their public repository URLs,
 including for the LGPL components (MariaDB Connector/C and GNU SASL); no
-separate source archive is published. The modified-library rebuild below has
-been tested end to end on all four platforms.
+separate source archive is published. The modified-library rebuild below was
+tested end to end on all four platforms for v26.11.2-rc.1 and has not yet been
+repeated for v26.11.2-rc.3.
 
 The v26.11.1 identity was:
 
@@ -91,7 +92,8 @@ it, the archive packaged under a separate local manifest (packaging identity
 99) and replaced into an application using the published root `v2.5.0-rc.2`.
 Each application ran queries and reported the changed MariaDB message. On
 macOS, build the tarball with `COPYFILE_DISABLE=1 tar --no-xattrs`; the
-packager rejects `._*` members.
+packager rejects `._*` members. The test has not yet been repeated for
+v26.11.2-rc.3.
 It also does not promise that a binary-only recipient can rebuild an application
 without suitable application source or object/relink materials. Downstream
 binary distributors must choose and document their applicable LGPL compliance

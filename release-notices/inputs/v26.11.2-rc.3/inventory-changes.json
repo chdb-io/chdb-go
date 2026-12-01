@@ -1,0 +1,82 @@
+{
+  "_comment": "Reviewed, release-specific inputs for build_inventory.py. Everything here is a review decision for this engine release against the previous inventory.",
+  "engine": "v26.11.2-rc.3",
+  "changesFromPrevious": {
+    "addedFamilies": [],
+    "submodulesChanged": {
+      "contrib/AMQP-CPP": "4fccd7f84318 -> 5f4c447d305a; not linked (ENABLE_AMQPCPP=0; no AMQP:: definitions)",
+      "contrib/Jieba-CPP": "6b1d1776f0c0 -> 894f8d5d0b10; not linked (no cppjieba:: definitions)",
+      "contrib/NuRaft": "884294e9dbee -> f8408426ecea; not linked (ENABLE_NURAFT=0; no nuraft:: definitions)",
+      "contrib/SimSIMD": "e81e1c2de244 -> 3768ac55a3f8; linked (simsimd); LICENSE unchanged",
+      "contrib/StringZilla": "15c292ec71db -> 9716f441e516; linked (stringzilla); LICENSE unchanged",
+      "contrib/aws": "c1d5b5f6e847 -> 9713a170b82c; linked (aws-sdk); LICENSE, LICENSE.txt and NOTICE.txt unchanged",
+      "contrib/chdig": "a28e1072f6e2 -> af4005a0dba2; not linked (command-line client; ENABLE_RUST=0)",
+      "contrib/delta-kernel-rs": "88ff5a947478 -> ee15291bff90; not linked (ENABLE_RUST=0)",
+      "contrib/grpc": "68b2fe0b2b13 -> f205cf1fc40f; not linked (no grpc definitions)",
+      "contrib/libfiu": "74bc382193df -> 10c7bbfa9070; linked (libfiu); LICENSE unchanged",
+      "contrib/libhdfs3": "28a9868bc157 -> 85dabf0c639b; linked on Linux (libhdfs3); LICENSE.txt unchanged",
+      "contrib/libpqxx": "24a31c3f3a93 -> 5fdebf189a65; linked (libpqxx); COPYING copyright years 2000-2024 -> 2000-2026, terms unchanged",
+      "contrib/librdkafka": "c58ce6331fb8 -> 7e72f58942b5; linked (librdkafka); LICENSES.txt unchanged",
+      "contrib/llvm-project": "fa3910d62714 -> 55541575edec; runtimes linked (llvm-runtimes); the four LICENSE.TXT files unchanged",
+      "contrib/miniselect": "44d09dcb4dc2 -> d23093b8fec0; header-only; see notPromotedToBlockersAdded",
+      "contrib/minizip-ng": "7b2387161c54 -> 09f5ae0e451f; not linked (no mz_zip_/mz_stream_ definitions); .gitmodules URL changed from zlib-ng/minizip-ng to ClickHouse/minizip-ng",
+      "contrib/mongo-c-driver": "a629595f0e72 -> 58b4e1f39c6f; linked (mongo-c-driver); COPYING and THIRD_PARTY_NOTICES unchanged",
+      "contrib/mongo-cxx-driver": "fa9ee6ed008e -> 35424a5cc597; linked (mongo-cxx-driver); LICENSE and THIRD-PARTY-NOTICES unchanged",
+      "contrib/musl": "7ad08176102e -> b67652e0f631; not built: contrib/musl-cmake is added only for USE_MUSL, and the static build now sets USE_MUSL=0",
+      "contrib/replxx": "191e04e43b1e -> c2032a4a4d17; linked (replxx); LICENSE.md unchanged",
+      "contrib/rocksdb": "7d4d9327af02 -> 4228d7993db3; linked (rocksdb); LICENSE.Apache and LICENSE.leveldb unchanged",
+      "contrib/rust_vendor": "a48591e11042 -> 7a516521e808; not linked (ENABLE_RUST=0)",
+      "contrib/silk": "dbf6d2b3e081 -> a0fa83a64e86; not linked (no silk_ definitions)",
+      "contrib/simdjson": "47b97cc5dcfb -> be21d521a67a; linked (simdjson); LICENSE-MIT unchanged",
+      "contrib/wasmtime": "561b224fd058 -> 1c05b58b727c; not linked (no wasmtime_ definitions)",
+      "contrib/zstd": "5b3e9e8fd277 -> 8388bfaec57a; linked (zstd); LICENSE unchanged",
+      "contrib/zxc": "e568d1967309 -> 1cb3e197dd08; linked (zxc); LICENSE rewritten and rapidhash's MIT notice moved to a new THIRD_PARTY_NOTICES, both reproduced"
+    },
+    "removedMacGroups": [
+      "thrift"
+    ],
+    "addedMacGroups": [
+      "parquet_format",
+      "thrift_minimal"
+    ],
+    "macGroupChanges": "ClickHouse split the Thrift runtime: thrift_minimal (TProtocol, TTransportException, TBufferTransports) is all the archives keep of contrib/thrift, and Arrow's generated parquet_types.cpp moved from the parquet group into its own parquet_format library. Both stay in their previous families.",
+    "licenseTextChanges": {
+      "libpqxx": "contrib/libpqxx COPYING: copyright years 2000-2024 -> 2000-2026; terms unchanged",
+      "poco-expat": "base/poco/XML/src/xmlparse.cpp (Expat 2.9.0 -> 2.10.0): two copyright lines added; the license comment now ends at line 85, so the range is 1-85 instead of 1-83",
+      "zxc": "contrib/zxc LICENSE now carries only zxc's BSD 3-Clause terms (copyright line now 2025); the MIT notice of the vendored rapidhash.h, still compiled into zxc, moved to THIRD_PARTY_NOTICES (zxc #587), which is now reproduced too"
+    },
+    "upstreamLicenseReference": "chdb-clickhouse cites ClickHouse/ClickHouse@5575c7fe002 (the sync of chdb-core PR #348) instead of 00c46a11583; the LICENSE text is byte-identical",
+    "buildScriptChanges": "Linux builds add -DUSE_MUSL=0 (ClickHouse 26.11's Linux toolchain defaults to musl); all builds add -DENABLE_ARROW_LIBRARY=1, so the Arrow C++ library and parquet-cpp stay linked"
+  },
+  "groupFamilies": {
+    "parquet_format": "arrow-parquet",
+    "thrift_minimal": "thrift"
+  },
+  "obligations": {
+    "zxc": "Retain zxc's BSD 3-Clause notice and the rapidhash MIT notice from THIRD_PARTY_NOTICES; no source/relink requirement identified from the listed permissive terms"
+  },
+  "linuxEvidence": {
+    "libgsasl": "gsasl_init defined in both Linux archives; static build enables HDFS/GSASL only on Linux",
+    "krb5": "krb5_init_context defined in both Linux archives",
+    "icu": "u_getVersion_78 defined in both Linux archives",
+    "glibc-compatibility": "GLIBC_COMPATIBILITY=1 with USE_MUSL=0 in fixed Linux build; source directory includes musl/Arm/Sun notices",
+    "libhdfs3": "Fixed build explicitly enables HDFS and uses GNU SASL/Kerberos; hdfsConnect and hdfsBuilderConnect defined in both Linux archives. The split archive's shards cut across library boundaries, so input objects cannot be attributed individually"
+  },
+  "evidenceLimits": [
+    "Both macOS archives retain library-prefixed members and are fully covered by the target-family mapping; an unmapped group fails record generation.",
+    "Linux archives are chdb-core's split archive: nine relocatable shards each, cut across library boundaries. Critical LGPL and platform-specific libraries are verified by defined symbol anchors; remaining libraries are not individually reconstructed from the shards.",
+    "symbolCount counts distinct defined symbol names (llvm-nm --defined-only --format=just-symbols, local symbols included), as for v26.11.2-rc.1; it is not comparable with the v26.11.1 counts. The split archive makes most symbols local, so anchors are matched with or without the .chdb suffix.",
+    "Header-only/transitive code is not completely enumerated by archive member names. License and notices collection must preserve bundled component texts.",
+    "A registry type label is heuristic, not the authoritative file license. XZ/liblzma, LLVM, ICU, libarchive, vectorscan, librdkafka and RocksDB illustrate the distinction."
+  ],
+  "notPromotedToBlockersAdded": [
+    {
+      "id": "miniselect",
+      "reason": "Header-only (Boost Software License 1.0, LICENSE_1_0.txt unchanged): its templates are instantiated in ClickHouse objects in all four archives, as in v26.11.2-rc.1, and BSL-1.0 does not require its notice in object-code-only copies"
+    },
+    {
+      "id": "musl",
+      "reason": "contrib/musl is built only with USE_MUSL=1; the static build sets USE_MUSL=0. The Linux library's musl-derived code is base/glibc-compatibility's, covered by that family"
+    }
+  ]
+}

@@ -13,6 +13,17 @@ and [static-v26.11.2-rc.1-obligations.tsv](compliance/static-v26.11.2-rc.1-oblig
 They list the exact license files, commits and SHA-256 values reproduced in the
 RC's THIRD_PARTY_NOTICES.txt. This document stays as the v26.11.1 record.
 
+**Update for v26.11.2-rc.3** (2026-12-01, core commit
+`eb9986c3ee39afc7665b734d8daabc57d481b833`): no component is newly linked. Of
+the 27 submodules the ClickHouse sync bumped, 15 belong to linked families and
+miniselect is header-only; three license texts changed: libpqxx's copyright
+years, two new copyright lines in Expat's `xmlparse.cpp` header, and zxc, whose
+bundled rapidhash MIT notice moved from LICENSE to a THIRD_PARTY_NOTICES file
+that is now reproduced too. The Thrift runtime is reduced to its minimal
+(de)serialization subset. The RC records are
+[static-v26.11.2-rc.3-inventory.json](compliance/static-v26.11.2-rc.3-inventory.json)
+and [static-v26.11.2-rc.3-obligations.tsv](compliance/static-v26.11.2-rc.3-obligations.tsv).
+
 ## Conclusion
 
 Keep the existing v26.11.1 engine and split-module design. The review found no
