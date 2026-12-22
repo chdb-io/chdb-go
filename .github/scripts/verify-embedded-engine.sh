@@ -103,9 +103,10 @@ WORK="$(mktemp -d)"
 USER_HOME="${HOME:-/nonexistent-home}"
 # On Windows this is Git Bash, whose /tmp and /c/Users mean nothing to the Go
 # toolchain and to the program under test. Both print C:/Users, or that with
-# backslashes.
+# backslashes. -l because TMP can be a short name such as C:/Users/RUNNER~1,
+# which cd replaces by the long one, and Go compares the two as strings.
 if command -v cygpath >/dev/null; then
-	WORK="$(cygpath -m "$WORK")"
+	WORK="$(cygpath -m -l "$WORK")"
 	USER_HOME="$(cygpath -m "$USER_HOME")"
 fi
 EXE="$(go env GOEXE)"
