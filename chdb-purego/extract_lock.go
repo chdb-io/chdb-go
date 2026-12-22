@@ -42,19 +42,19 @@ func lockExtraction(root, digest string) func() {
 
 	deadline := time.Now().Add(lockWait)
 	for {
-		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		err := tryLock(f)
 		switch {
 		case err == nil:
 			return func() {
 				// Closing the descriptor releases the lock on its own; the
 				// explicit unlock keeps that from depending on it.
-				_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+				_ = unlockFile(f)
 				_ = f.Close()
 			}
 		case errors.Is(err, syscall.EINTR):
 			// A signal, not a refusal. Try again without spending the deadline.
 			continue
-		case !errors.Is(err, syscall.EWOULDBLOCK):
+		case !errors.Is(err, errLockHeld):
 			// Anything else means locking is unavailable here rather than
 			// contended, so waiting cannot help.
 			_ = f.Close()

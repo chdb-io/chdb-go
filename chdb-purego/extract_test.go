@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -68,7 +69,7 @@ func TestExtractWritesEngineUnderDigestDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm()&0o111 == 0 {
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
 		t.Errorf("extracted library is not executable: %v", info.Mode())
 	}
 }
@@ -306,12 +307,14 @@ func TestRegisteringTwoEnginesPanics(t *testing.T) {
 
 // redirectCacheDirs points both default cache candidates at temporary
 // directories. os.UserCacheDir consults $HOME on darwin and $XDG_CACHE_HOME
-// then $HOME on linux, so setting only one of them lets a test write into the
-// developer's real cache directory.
+// then $HOME on linux and %LocalAppData% on Windows, so setting only one of them
+// lets a test write into the developer's real cache directory.
 func redirectCacheDirs(t *testing.T, userCache, temp string) {
 	t.Helper()
 	t.Setenv(CacheDirEnv, "")
 	t.Setenv("HOME", userCache)
 	t.Setenv("XDG_CACHE_HOME", userCache)
+	t.Setenv("LocalAppData", userCache)
 	t.Setenv("TMPDIR", temp)
+	t.Setenv("TMP", temp)
 }

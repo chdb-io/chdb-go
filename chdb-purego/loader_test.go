@@ -43,6 +43,12 @@ func TestLibFileNamesCoversPublishedNaming(t *testing.T) {
 	if len(names) == 0 {
 		t.Fatal("no candidate file names")
 	}
+	if runtime.GOOS == "windows" {
+		if !contains(names, "libchdb.dll") {
+			t.Errorf("libchdb.dll missing from candidates %v", names)
+		}
+		return
+	}
 	// The macOS release archive ships the Mach-O library named libchdb.so, so
 	// darwin must try that name and not only the .dylib spelling a Homebrew
 	// install uses. Getting this wrong makes a correctly placed library
@@ -72,6 +78,12 @@ func TestSearchPathsPrefersExecutableDirectory(t *testing.T) {
 	}
 	if firstExeDir < 0 {
 		t.Fatal("executable directory is never searched")
+	}
+	if len(systemLibDirs) == 0 {
+		if firstExeDir != 0 {
+			t.Errorf("executable directory searched at position %d, want first", firstExeDir)
+		}
+		return
 	}
 	if firstSystem < 0 {
 		t.Fatal("system paths are never searched")
