@@ -79,11 +79,11 @@ for dir in lib/*/; do
 	(cd "$dir" && GOWORK=off GOOS="${name%%-*}" GOARCH="${name##*-}" go build ./...)
 done
 
-# The dispatch module, once per platform it dispatches to, plus one it does not:
-# on an uncovered platform it must still build and simply register nothing.
+# The dispatch module, once per platform with an engine module, plus one without:
+# on a platform it does not cover it must still build and simply register nothing.
 if [ -d lib/embedded ]; then
 	echo "    embedded"
-	for pair in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/arm64; do
+	for pair in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
 		(cd lib/embedded && GOWORK=off GOOS="${pair%/*}" GOARCH="${pair#*/}" go build ./...)
 	done
 fi
