@@ -75,6 +75,49 @@ jobs:
     - name: Test main
       run: ./chdb-go "SELECT 12345"
 
+  build_windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    # For the reason given in build_linux.
+    env:
+      CHDB_REQUIRE_DURABLE_ABI: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v4
+    # Temporary: libchdb.dll from chdb-io/chdb-core#CORE_PR, until a chdb-core release has
+    # windows-x86_64-libchdb.tar.gz and the engine pin moves to it.
+    - name: Download libchdb.dll from chdb-core's CI
+      if: runner.os == 'Windows'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        id=$(gh api "repos/chdb-io/chdb-core/actions/artifacts?name=chdb-windows-x86_64-libchdb&per_page=100" \
+          --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "windows-libchdb")][0].id')
+        gh api "repos/chdb-io/chdb-core/actions/artifacts/$id/zip" > artifact.zip
+        unzip -o artifact.zip && rm artifact.zip   # leaves windows-x86_64-libchdb.tar.gz
+        # The step below then takes that file instead of a release asset.
+        sed -i "s|https://github.com/chdb-io/chdb-core/releases/download/[^/]*|file:///$(cygpath -m "$PWD")|" \
+          update_libchdb.sh
+    - name: Fetch library
+      run: ./update_libchdb.sh
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: "1.21"
+    - name: Build
+      run: |
+          go mod tidy
+          make build
+    - name: Test
+      run: make test
+    # The race detector stays with Linux and macOS: it needs a C compiler and
+    # checks the same Go code.
+    - name: Test main
+      run: ./chdb-go.exe "SELECT 12345" | grep -x 12345
+
   # Building and testing inside the repository does not prove that what users
   # download works. This job packages the commit the way the module proxy does
   # and consumes it from outside the repository, which catches a build that
@@ -97,19 +140,35 @@ jobs:
   # published: package the engine, build a program that carries it, and run it
   # with nothing installed on the machine.
   #
-  # Only two of the four published platforms are covered here, because these are
-  # the runner labels that are reliably available. linux-arm64 and darwin-amd64
-  # are packaged by the same script and checked at release time.
+  # Only three of the five platforms are covered here, because these are the
+  # runner labels that are reliably available. linux-arm64 and darwin-amd64 are
+  # packaged by the same script and checked at release time.
   embedded_engine:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        os: [ubuntu-latest, macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v4
+    # Temporary: libchdb.dll from chdb-io/chdb-core#CORE_PR, until a chdb-core release has
+    # windows-x86_64-libchdb.tar.gz and the engine pin moves to it.
+    - name: Download libchdb.dll from chdb-core's CI
+      if: runner.os == 'Windows'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        id=$(gh api "repos/chdb-io/chdb-core/actions/artifacts?name=chdb-windows-x86_64-libchdb&per_page=100" \
+          --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "windows-libchdb")][0].id')
+        gh api "repos/chdb-io/chdb-core/actions/artifacts/$id/zip" > artifact.zip
+        unzip -o artifact.zip && rm artifact.zip   # leaves windows-x86_64-libchdb.tar.gz
+        # The step below then takes that file instead of a release asset.
+        sed -i "s|https://github.com/chdb-io/chdb-core/releases/download/[^/]*|file:///$(cygpath -m "$PWD")|" \
+          scripts/package-engine.sh
     - uses: actions/setup-go@v5
       with:
         go-version: "1.21"
     - name: Carry the engine in the binary
+      shell: bash
       run: .github/scripts/verify-embedded-engine.sh
