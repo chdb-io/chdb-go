@@ -2,8 +2,10 @@ package durable
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"testing"
 )
@@ -218,7 +220,7 @@ func TestLocalBackendAdoptsAForeignPlainHead(t *testing.T) {
 		t.Fatalf("adopting a foreign head reported %s", outcome.Status)
 	}
 	// A reader that only understands plain files still sees a correct
-	// head.json, through the symlink.
+	// head.json, through the link.
 	after, err := os.ReadFile(filepath.Join(root, HeadKey))
 	if err != nil {
 		t.Fatal(err)
@@ -233,6 +235,122 @@ func TestLocalBackendAdoptsAForeignPlainHead(t *testing.T) {
 	}
 	if stale.Status != ReplaceNotMatched {
 		t.Fatalf("the pre-adoption token still matched: %s", stale.Status)
+	}
+}
+
+// Readers in this and other processes are never told about a replace, so one that
+// happens under them must not fail their read or hand them bytes that are not the
+// version the token names. On Windows, where an open file gets in the way of
+// renaming and removing its other names, it must not fail the writer either.
+func TestLocalBackendReadsWhileTheHeadIsReplaced(t *testing.T) {
+	ctx := context.Background()
+	backend := localBackend(t)
+	if _, err := backend.PutBytesIfAbsent(ctx, HeadKey, []byte("0")); err != nil {
+		t.Fatal(err)
+	}
+
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				data, etag, found, err := backend.GetBytesWithETag(ctx, HeadKey)
+				if err != nil || !found {
+					t.Errorf("found=%v err=%v", found, err)
+					return
+				}
+				if want := "v" + string(data); etag != want && etag != digestETag(digestOf(data)) {
+					t.Errorf("%q was read with the token %s", data, etag)
+					return
+				}
+			}
+		}()
+	}
+
+	const replaces = 50
+	for i := 1; i <= replaces; i++ {
+		_, etag, _, err := backend.GetBytesWithETag(ctx, HeadKey)
+		if err != nil {
+			t.Error(err)
+			break
+		}
+		outcome, err := backend.ReplaceIfMatch(ctx, HeadKey, []byte(strconv.Itoa(i)), etag)
+		if err != nil || outcome.Status != ReplaceDone {
+			t.Errorf("replace %d reported %s, err=%v", i, outcome.Status, err)
+			break
+		}
+	}
+	close(stop)
+	wg.Wait()
+
+	head, err := os.ReadFile(filepath.Join(backend.root, HeadKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(head) != strconv.Itoa(replaces) {
+		t.Errorf("head.json holds %q after %d replaces", head, replaces)
+	}
+	scratch, err := os.ReadDir(filepath.Join(backend.root, tmpDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(scratch) != 0 {
+		t.Errorf("%d scratch files were left behind", len(scratch))
+	}
+}
+
+// What Windows uses in place of the symlink. Nothing in it needs Windows, so it
+// is tested everywhere.
+func TestLocalBackendLinksHeadToTheHighestVersion(t *testing.T) {
+	backend := localBackend(t)
+	if version, isChain, err := backend.highestVersion(); err != nil || isChain {
+		t.Fatalf("a cold object has a chain: version=%d err=%v", version, err)
+	}
+
+	versions := filepath.Join(backend.root, versionsDir)
+	if err := os.MkdirAll(versions, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Ten versions, so that the highest is not the last by name.
+	for i := 1; i <= 10; i++ {
+		if err := os.WriteFile(filepath.Join(versions, fmt.Sprintf("%d.json", i)), []byte(strconv.Itoa(i)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(versions, "11.json.bak"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if version, isChain, err := backend.highestVersion(); err != nil || !isChain || version != 10 {
+		t.Fatalf("version=%d isChain=%v err=%v, want 10", version, isChain, err)
+	}
+
+	// Asked for a version that has been replaced meanwhile, twice, because the
+	// second rename goes over another link to the same file.
+	for i := 0; i < 2; i++ {
+		if err := backend.linkHeadTo(9); err != nil {
+			t.Fatal(err)
+		}
+		head, err := os.ReadFile(filepath.Join(backend.root, HeadKey))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(head) != "10" {
+			t.Fatalf("head.json holds version %s, want 10", head)
+		}
+	}
+	scratch, err := os.ReadDir(filepath.Join(backend.root, tmpDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(scratch) != 0 {
+		t.Errorf("%d scratch files were left behind", len(scratch))
 	}
 }
 

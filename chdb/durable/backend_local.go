@@ -9,8 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
+
+	"github.com/chdb-io/chdb-go/v2/internal/winfs"
 )
 
 // Local-filesystem backend.
@@ -52,6 +55,16 @@ import (
 // Version numbers only ever move forward, because creating version N+1
 // requires having read version N, which requires the symlink to already point
 // at it.
+//
+// # Windows
+//
+// Creating a symlink needs administrator rights or Developer Mode there, so
+// head.json is a hard link to the current version file instead, replaced by the
+// same rename. A hard link does not say which version it is, so the current
+// version is the highest one in .head-versions, and head.json only serves
+// readers that want a plain file. The files are otherwise the same, but a
+// directory last written on Windows cannot be continued on a POSIX system, which
+// takes such a head.json for one that has no chain.
 //
 // # Reading what another binding wrote
 //
@@ -104,7 +117,7 @@ func init() {
 	// file:///abs/path — the URL form. An opaque "local:/path" is accepted too
 	// for symmetry with the other bindings' namespace URLs.
 	local := func(_ context.Context, u *url.URL, objectID string) (Backend, error) {
-		root := u.Path
+		root := winfs.TrimDriveSlash(u.Path)
 		if root == "" {
 			root = u.Opaque
 		}
@@ -151,6 +164,11 @@ func (b *LocalBackend) pathFor(key string) (string, error) {
 	if full != b.root && !strings.HasPrefix(full, b.root+string(os.PathSeparator)) {
 		return "", newError(CategoryBackend, "durable: key %q escapes the object root", key)
 	}
+	// What is an ordinary name on POSIX can be a drive, a device or an
+	// alternate data stream on Windows.
+	if !filepath.IsLocal(filepath.FromSlash(key)) {
+		return "", newError(CategoryBackend, "durable: key %q is not a file name on this system", key)
+	}
 	return full, nil
 }
 
@@ -160,7 +178,7 @@ func (b *LocalBackend) GetBytes(_ context.Context, key string) ([]byte, bool, er
 	if err != nil {
 		return nil, false, err
 	}
-	data, err := os.ReadFile(path)
+	data, err := readFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
 	}
@@ -185,7 +203,7 @@ func (b *LocalBackend) GetBytesWithETag(ctx context.Context, key string) ([]byte
 		if version, ok, err := b.currentVersion(); err != nil {
 			return nil, "", false, err
 		} else if ok {
-			data, err := os.ReadFile(filepath.Join(b.root, versionsDir, strconv.FormatInt(version, 10)+".json"))
+			data, err := readFile(filepath.Join(b.root, versionsDir, strconv.FormatInt(version, 10)+".json"))
 			if err != nil {
 				// The symlink names a version that is not there. Reading it as
 				// absent would hand a fresh writer a cold object on top of a
@@ -196,7 +214,7 @@ func (b *LocalBackend) GetBytesWithETag(ctx context.Context, key string) ([]byte
 			return data, versionETag(version), true, nil
 		}
 	}
-	data, err := os.ReadFile(path)
+	data, err := readFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, "", false, nil
 	}
@@ -235,7 +253,7 @@ func (b *LocalBackend) PutBytesIfAbsent(_ context.Context, key string, data []by
 	if err != nil {
 		return PutAmbiguous, err
 	}
-	defer os.Remove(staged)
+	defer removeStaged(staged)
 	return b.publish(staged, path, key)
 }
 
@@ -262,7 +280,7 @@ func (b *LocalBackend) PutFileIfAbsent(_ context.Context, key, localPath string,
 	if err != nil {
 		return PutAmbiguous, err
 	}
-	defer os.Remove(staged)
+	defer removeStaged(staged)
 	return b.publish(staged, path, key)
 }
 
@@ -298,7 +316,7 @@ func (b *LocalBackend) ReplaceIfMatch(_ context.Context, key string, data []byte
 	if err != nil {
 		return ReplaceOutcome{}, err
 	}
-	defer os.Remove(staged)
+	defer removeStaged(staged)
 
 	target := filepath.Join(b.root, versionsDir, strconv.FormatInt(next, 10)+".json")
 	outcome, err := b.publish(staged, target, key)
@@ -333,6 +351,9 @@ func digestETag(digest Digest) string {
 // currentVersion reports which version the head symlink names, if it is a
 // chain at all.
 func (b *LocalBackend) currentVersion() (int64, bool, error) {
+	if runtime.GOOS == "windows" {
+		return b.highestVersion()
+	}
 	target, err := os.Readlink(filepath.Join(b.root, HeadKey))
 	if err != nil {
 		// Not a symlink, or not there: either way this is not a chain, and the
@@ -348,6 +369,30 @@ func (b *LocalBackend) currentVersion() (int64, bool, error) {
 		return 0, false, nil
 	}
 	return version, true, nil
+}
+
+// highestVersion is currentVersion for Windows, where the chain itself is the
+// authority. A writer that created a version and died before moving head.json
+// has therefore published it, and the next writer goes on from there.
+func (b *LocalBackend) highestVersion() (int64, bool, error) {
+	entries, err := os.ReadDir(filepath.Join(b.root, versionsDir))
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, wrapError(CategoryBackend, err, "durable: cannot list the version chain")
+	}
+	var highest int64
+	for _, entry := range entries {
+		m := versionTarget.FindStringSubmatch(versionsDir + "/" + entry.Name())
+		if m == nil {
+			continue
+		}
+		if version, err := strconv.ParseInt(m[1], 10, 64); err == nil && version > highest {
+			highest = version
+		}
+	}
+	return highest, highest > 0, nil
 }
 
 // nextVersionFor decides which version a replace against etag would create,
@@ -368,7 +413,7 @@ func (b *LocalBackend) nextVersionFor(etag string) (int64, error) {
 	// PutBytesIfAbsent or one another binding wrote. Adopting it into the
 	// chain is only sound if the plain file is still exactly what the caller
 	// read.
-	data, err := os.ReadFile(filepath.Join(b.root, HeadKey))
+	data, err := readFile(filepath.Join(b.root, HeadKey))
 	if errors.Is(err, os.ErrNotExist) {
 		return 0, nil
 	}
@@ -383,6 +428,9 @@ func (b *LocalBackend) nextVersionFor(etag string) (int64, error) {
 
 // pointHeadAt swaps the head symlink to name one version, atomically.
 func (b *LocalBackend) pointHeadAt(version int64) error {
+	if runtime.GOOS == "windows" {
+		return b.linkHeadTo(version)
+	}
 	link := filepath.Join(b.root, tmpDir, "head-"+uuid8()+".link")
 	if err := os.MkdirAll(filepath.Join(b.root, tmpDir), 0o700); err != nil {
 		return err
@@ -396,6 +444,38 @@ func (b *LocalBackend) pointHeadAt(version int64) error {
 		return err
 	}
 	return syncDir(b.root)
+}
+
+// linkHeadTo is pointHeadAt for Windows: it makes head.json a hard link to one
+// version, or to a newer one.
+func (b *LocalBackend) linkHeadTo(version int64) error {
+	link := filepath.Join(b.root, tmpDir, "head-"+uuid8()+".link")
+	if err := os.MkdirAll(filepath.Join(b.root, tmpDir), 0o700); err != nil {
+		return err
+	}
+	for {
+		target := filepath.Join(b.root, versionsDir, strconv.FormatInt(version, 10)+".json")
+		if err := os.Link(target, link); err != nil {
+			return err
+		}
+		err := winfs.RetryInUse(func() error { return os.Rename(link, filepath.Join(b.root, HeadKey)) })
+		// Also after a success: renaming one link of a file over another link
+		// of the same file may leave both.
+		removeStaged(link)
+		if err != nil {
+			return err
+		}
+		// The version has been readable since it was created, so another writer
+		// may have replaced it and moved head.json before the rename above.
+		latest, _, err := b.highestVersion()
+		if err != nil {
+			return err
+		}
+		if latest <= version {
+			return syncDir(b.root)
+		}
+		version = latest
+	}
 }
 
 // stage writes content to a unique scratch file, flushed, and returns its
@@ -425,6 +505,22 @@ func (b *LocalBackend) stage(write func(*os.File) error) (string, error) {
 		return "", wrapError(CategoryBackend, writeErr, "durable: cannot stage a write")
 	}
 	return path, nil
+}
+
+// removeStaged removes a scratch file. On Windows that fails while a reader has
+// the published file open, because both names are links to one file.
+func removeStaged(path string) {
+	_ = winfs.RetryInUse(func() error { return os.Remove(path) })
+}
+
+// readFile is os.ReadFile, but waits for a concurrent rename or removal of
+// another link to the same file, which makes opening it fail on Windows.
+func readFile(path string) (data []byte, err error) {
+	err = winfs.RetryInUse(func() error {
+		data, err = os.ReadFile(path)
+		return err
+	})
+	return data, err
 }
 
 // publish links a staged file into place, reporting whether the name was free.

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/chdb-io/chdb-go/v2/internal/winfs"
 )
 
 // The Durable V1 object state machine (contract §5).
@@ -601,7 +603,7 @@ func openObject(ctx context.Context, id string, backend Backend, factory EngineF
 			_ = releaseLease(ctx, backend, instance)
 		}
 		if haveScratch {
-			_ = os.RemoveAll(created.root)
+			_ = winfs.RemoveAll(created.root)
 		}
 		return nil, false, cause
 	}
@@ -1118,7 +1120,7 @@ func (o *Object) closeInner(ctx context.Context) error {
 	if err := o.engine.Close(ctx); err != nil && failure == nil {
 		failure = err
 	}
-	if err := os.RemoveAll(o.scratch.root); err != nil && failure == nil {
+	if err := winfs.RemoveAll(o.scratch.root); err != nil && failure == nil {
 		failure = wrapError(CategoryBackend, err, "durable: cannot remove the scratch directory")
 	}
 

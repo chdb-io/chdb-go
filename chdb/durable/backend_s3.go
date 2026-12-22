@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -476,7 +475,7 @@ func isAmbiguousTransportError(err error) bool {
 	if errors.As(err, &dnsErr) {
 		return false
 	}
-	if errors.Is(err, syscall.ECONNREFUSED) {
+	if errors.Is(err, errConnRefused) {
 		return false
 	}
 	return true
