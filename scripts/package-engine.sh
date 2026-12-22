@@ -27,7 +27,7 @@
 set -euo pipefail
 
 MAX_PART_MIB=64
-PLATFORMS=(linux-amd64 linux-arm64 darwin-amd64 darwin-arm64)
+PLATFORMS=(linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64)
 
 # 19 is for publishing, where CPU spent once here comes off every user's download
 # forever: the v26.7.0 library is 326 MiB, and 63 MiB compressed at 19 against
@@ -55,7 +55,11 @@ if [ $# -gt 0 ]; then
 	PLATFORMS=("$@")
 fi
 
-for tool in curl tar zstd shasum split go; do
+# Git for Windows has sha256sum but keeps shasum off PATH.
+SHA256=(shasum -a 256)
+command -v shasum >/dev/null || SHA256=(sha256sum)
+
+for tool in curl tar zstd "${SHA256[0]}" split go; do
 	command -v "$tool" >/dev/null || {
 		echo "missing required tool: $tool" >&2
 		exit 1
@@ -73,6 +77,7 @@ archive_for() {
 	linux-arm64) echo "linux-aarch64-libchdb.tar.gz" ;;
 	darwin-amd64) echo "macos-x86_64-libchdb.tar.gz" ;;
 	darwin-arm64) echo "macos-arm64-libchdb.tar.gz" ;;
+	windows-amd64) echo "windows-x86_64-libchdb.tar.gz" ;;
 	*)
 		echo "unknown platform: $1" >&2
 		exit 1
@@ -113,19 +118,19 @@ for platform in "${PLATFORMS[@]}"; do
 	# The macOS archive names its Mach-O library libchdb.so, so the name is
 	# taken from the archive rather than derived from the platform.
 	lib=""
-	for candidate in libchdb.so libchdb.dylib; do
+	for candidate in libchdb.so libchdb.dylib libchdb.dll; do
 		if [ -f "$WORK/x/$candidate" ]; then
 			lib="$candidate"
 			break
 		fi
 	done
 	[ -n "$lib" ] || {
-		echo "FAIL: no libchdb.so or libchdb.dylib inside $archive" >&2
+		echo "FAIL: no libchdb.so, libchdb.dylib or libchdb.dll inside $archive" >&2
 		exit 1
 	}
 
 	size="$(wc -c <"$WORK/x/$lib" | tr -d ' ')"
-	digest="$(shasum -a 256 "$WORK/x/$lib" | cut -c1-32)"
+	digest="$("${SHA256[@]}" "$WORK/x/$lib" | cut -c1-32)"
 
 	echo "==> $platform: compressing $lib ($((size / 1048576)) MiB) at zstd -$ZSTD_LEVEL"
 	# Only the parts are replaced. data/README.md has to survive, because
@@ -193,8 +198,8 @@ $(for platform in "${PLATFORMS[@]}"; do echo "      git tag lib/$platform/$MODUL
 $(for platform in "${PLATFORMS[@]}"; do echo "      git push origin lib/$platform/$MODULE_VERSION"; done)
 
     One push per tag, and not 'git push --tags'. GitHub creates no event at all
-    when more than three tags arrive in a single push, and there are four here —
-    so a single push would publish all four without .github/workflows/
+    when more than three tags arrive in a single push, and there are five here —
+    so a single push would publish all five without .github/workflows/
     engine-module-tag.yml ever running on any of them. Pushed one at a time, each
     is checked. A scheduled sweep re-checks every published tag in any case.
 

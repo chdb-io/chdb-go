@@ -61,7 +61,7 @@ fi
 
 echo "==> Cross-compiling every platform module"
 # Only the runner's own module is exercised by the rest of this script, so
-# without this a mistake in one of the other three would surface whenever that
+# without this a mistake in one of the others would surface whenever that
 # platform is next packaged rather than in the change that caused it. The modules
 # are pure Go, so building them for another platform costs seconds. GOWORK=off
 # because each module must build on its own, from its own go.mod.
@@ -70,7 +70,7 @@ for dir in lib/*/; do
 	case "$name" in
 	*-*) ;;
 	# lib/embedded is not a platform: its name carries no GOOS-GOARCH to build
-	# for, and it covers all four through build tags. Built separately below.
+	# for, and it covers several through build tags. Built separately below.
 	*)
 		continue
 		;;
@@ -83,7 +83,7 @@ done
 # on an uncovered platform it must still build and simply register nothing.
 if [ -d lib/embedded ]; then
 	echo "    embedded"
-	for pair in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+	for pair in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/arm64; do
 		(cd lib/embedded && GOWORK=off GOOS="${pair%/*}" GOARCH="${pair#*/}" go build ./...)
 	done
 fi
@@ -100,6 +100,15 @@ echo "==> Packaging chdb-core $ENGINE_TAG for $PLATFORM"
 ./scripts/package-engine.sh "$ENGINE_TAG" "$PLATFORM"
 
 WORK="$(mktemp -d)"
+USER_HOME="${HOME:-/nonexistent-home}"
+# On Windows this is Git Bash, whose /tmp and /c/Users mean nothing to the Go
+# toolchain and to the program under test. Both print C:/Users, or that with
+# backslashes.
+if command -v cygpath >/dev/null; then
+	WORK="$(cygpath -m "$WORK")"
+	USER_HOME="$(cygpath -m "$USER_HOME")"
+fi
+EXE="$(go env GOEXE)"
 trap 'chmod -R u+w "$WORK" 2>/dev/null || true; rm -rf "$WORK"' EXIT
 CONSUMER="$WORK/consumer"
 CACHE="$WORK/cache"
@@ -165,12 +174,12 @@ go work use "$REPO_ROOT" "$REPO_ROOT/$MODDIR" "$CONSUMER"
 
 echo "==> Building the consumer"
 cd "$CONSUMER"
-go build -trimpath -o consumer .
+go build -trimpath -o "consumer$EXE" .
 
 echo "==> Checking for build-machine paths in the binary"
-for pattern in "$REPO_ROOT" "$WORK" "${HOME:-/nonexistent-home}"; do
+for pattern in "$REPO_ROOT" "$WORK" "$USER_HOME"; do
 	[ -n "$pattern" ] || continue
-	if grep -a -q -F -- "$pattern" consumer; then
+	if grep -a -q -F -- "$pattern" "consumer$EXE"; then
 		echo "FAIL: binary embeds the build-machine path $pattern" >&2
 		exit 1
 	fi
@@ -183,7 +192,7 @@ digest="$(grep -oE 'Digest = "[0-9a-f]+"' "$REPO_ROOT/$MODDIR/engine_data.go" | 
 }
 
 echo "==> First run: extracts into a fresh cache"
-first="$(env -u CHDB_LIB_PATH CHDB_CACHE_DIR="$CACHE" ./consumer)"
+first="$(env -u CHDB_LIB_PATH CHDB_CACHE_DIR="$CACHE" "./consumer$EXE" | tr '\\' '/')"
 echo "$first"
 
 case "$first" in
@@ -222,7 +231,7 @@ echo "==> Second run: reuses the extracted copy"
 extracted="$(find "$CACHE" -name 'libchdb.*' -type f | head -1)"
 before="$(date -r "$extracted" +%s 2>/dev/null || stat -c %Y "$extracted")"
 sleep 1
-env -u CHDB_LIB_PATH CHDB_CACHE_DIR="$CACHE" ./consumer >/dev/null
+env -u CHDB_LIB_PATH CHDB_CACHE_DIR="$CACHE" "./consumer$EXE" >/dev/null
 after="$(date -r "$extracted" +%s 2>/dev/null || stat -c %Y "$extracted")"
 if [ "$before" != "$after" ]; then
 	echo "FAIL: the engine was rewritten on the second run" >&2
@@ -255,7 +264,7 @@ watcher=$!
 
 pids=()
 for _ in $(seq 12); do
-	env -u CHDB_LIB_PATH CHDB_CACHE_DIR="$CACHE" ./consumer >/dev/null &
+	env -u CHDB_LIB_PATH CHDB_CACHE_DIR="$CACHE" "./consumer$EXE" >/dev/null &
 	pids+=($!)
 done
 failed=0
