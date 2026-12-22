@@ -41,6 +41,8 @@ This is what you want for a self-contained binary, a `FROM scratch` image, or
 anywhere you cannot ask for an install step. See [engine
 modules](#engine-modules).
 
+`lib/embedded` does not cover Windows yet; see [Windows](#windows).
+
 ### The CLI
 
 ```
@@ -55,7 +57,8 @@ The CLI resolves the engine the same way, so it needs one installed on the machi
 Windows is supported on x86_64: Windows 10 1607 / Windows Server 2016 or later,
 and a CPU with AVX2. There is no engine for ARM64 programs.
 
-Download `windows-x86_64-libchdb.tar.gz` from the
+`lib/embedded` does not carry an engine for Windows yet, so the library has to be
+installed. Download `windows-x86_64-libchdb.tar.gz` from the
 [chdb-core releases](https://github.com/chdb-io/chdb-core/releases) and put
 `libchdb.dll` next to your program or in a directory on `PATH`, or set
 `CHDB_LIB_PATH` to its full path. In a checkout of this repository,
