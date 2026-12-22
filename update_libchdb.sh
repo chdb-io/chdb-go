@@ -17,6 +17,7 @@ if [ -z "$LATEST_RELEASE" ]; then
 fi
 
 # Download the correct version based on the platform
+LIBRARY=libchdb.so
 case "$(uname -s)" in
     Linux)
         if [[ $(uname -m) == "aarch64" ]]; then
@@ -31,6 +32,10 @@ case "$(uname -s)" in
         else
             PLATFORM="macos-x86_64-libchdb.tar.gz"
         fi
+        ;;
+    MINGW*|MSYS*|CYGWIN*)
+        PLATFORM="windows-x86_64-libchdb.tar.gz"
+        LIBRARY=libchdb.dll
         ;;
     *)
         echo "Unsupported platform"
@@ -48,8 +53,8 @@ curl -L -o libchdb.tar.gz $DOWNLOAD_URL
 # Untar the file
 tar -xzf libchdb.tar.gz
 
-# Set execute permission for libchdb.so
-chmod +x libchdb.so
+# Set execute permission for the library
+chmod +x $LIBRARY
 
 # Clean up
 rm -f libchdb.tar.gz
