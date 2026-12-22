@@ -105,6 +105,7 @@ USER_HOME="${HOME:-/nonexistent-home}"
 # toolchain and to the program under test. Both print C:/Users, or that with
 # backslashes. -l because TMP can be a short name such as C:/Users/RUNNER~1,
 # which cd replaces by the long one, and Go compares the two as strings.
+# REPO_ROOT needs none of this: git is a native program and prints D:/a already.
 if command -v cygpath >/dev/null; then
 	WORK="$(cygpath -m -l "$WORK")"
 	USER_HOME="$(cygpath -m "$USER_HOME")"

@@ -146,6 +146,8 @@ func extractInto(root string, e *EmbeddedEngine) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Not retried when renameDir gives up on Windows: the open handle that blocked
+	// the rename all that time blocks the removal as well.
 	defer os.RemoveAll(tmp)
 
 	if err := writeLibrary(filepath.Join(tmp, e.FileName), e); err != nil {
