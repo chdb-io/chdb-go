@@ -32,14 +32,15 @@ The root package's `chdb-purego/arrow.go` concerns formatted Arrow output bytes,
 You need:
 
 - Go 1.23 or later, `CGO_ENABLED=1`, and a working C compiler (for example,
-  Xcode Command Line Tools on macOS or a C toolchain on Linux).
-- Linux or macOS, with a released amd64 or arm64 engine. The module's CI runs
-  on Linux amd64 and macOS arm64; the other two engine assets exist but are
-  not part of that CI matrix. This module is not built for Windows or with
+  Xcode Command Line Tools on macOS, a C toolchain on Linux or MinGW-w64 GCC on
+  Windows).
+- Linux or macOS on amd64 or arm64, or Windows on amd64. The module's CI runs
+  on Linux amd64, macOS arm64 and Windows amd64; the other two engine assets
+  exist but are not part of that CI matrix. This module is not built with
   `CGO_ENABLED=0`.
-- A `libchdb.so` from chdb-core **v26.11.0-rc.3 or newer** that exports the
-  Arrow C ABI. The Go compiler does not need chdb-core headers or source;
-  `libchdb` is loaded at runtime.
+- A `libchdb.so` (`libchdb.dll` on Windows) from chdb-core **v26.11.0-rc.3 or
+  newer** that exports the Arrow C ABI. The Go compiler does not need chdb-core
+  headers or source; `libchdb` is loaded at runtime.
 
 In your Go application, install the separately released module:
 
@@ -54,8 +55,9 @@ requires root bindings `v2.5.0-rc.2`; `go get` picks both.
 Download the dynamic library for your platform from the
 [chdb-core releases](https://github.com/chdb-io/chdb-core/releases/tag/v26.11.1).
 The release assets are named `linux-x86_64-libchdb.tar.gz`,
-`linux-aarch64-libchdb.tar.gz`, `macos-x86_64-libchdb.tar.gz`, and
-`macos-arm64-libchdb.tar.gz`. For example, from a directory where you want
+`linux-aarch64-libchdb.tar.gz`, `macos-x86_64-libchdb.tar.gz`,
+`macos-arm64-libchdb.tar.gz`, and, from chdb-core v26.12.1,
+`windows-x86_64-libchdb.tar.gz`. For example, from a directory where you want
 to keep the library:
 
 ```sh

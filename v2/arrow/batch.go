@@ -1,4 +1,4 @@
-//go:build cgo && (darwin || linux)
+//go:build cgo && (darwin || linux || windows)
 
 // Package chdbarrow is an opt-in Arrow Go integration for chDB. This first
 // slice supports one-shot batch/reader input, materialized typed output, and
@@ -9,11 +9,27 @@ package chdbarrow
 /*
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <malloc.h>
+#endif
 static void *chdb_arrow_alloc(size_t n) {
 	void *p = NULL;
+#ifdef _WIN32
+	p = _aligned_malloc(n, 64);
+	if (p == NULL) return NULL;
+#else
 	if (posix_memalign(&p, 64, n) != 0) return NULL;
+#endif
 	memset(p, 0, n);
 	return p;
+}
+// free() corrupts the heap when given memory from _aligned_malloc.
+static void chdb_arrow_free(void *p) {
+#ifdef _WIN32
+	_aligned_free(p);
+#else
+	free(p);
+#endif
 }
 */
 import "C"
@@ -99,6 +115,6 @@ func (a cAllocator) Reallocate(n int, b []byte) []byte {
 
 func (cAllocator) Free(b []byte) {
 	if len(b) != 0 {
-		C.free(unsafe.Pointer(&b[0]))
+		C.chdb_arrow_free(unsafe.Pointer(&b[0]))
 	}
 }
