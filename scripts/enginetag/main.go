@@ -111,7 +111,8 @@ func verify(tag string) error {
 // as long as they exist, so they have to stay valid.
 //
 // To be confirmed when the first release candidate with the asset is out. A
-// candidate of a version counts as that version.
+// candidate of a version counts as that version. scripts/package-engine.sh reads
+// the constant from here.
 const firstWindowsEngine = "v26.12.1"
 
 // platformCount is the number of platform modules lib/embedded names for an

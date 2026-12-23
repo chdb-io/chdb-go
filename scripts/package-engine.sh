@@ -53,6 +53,13 @@ TAG="$1"
 shift
 if [ $# -gt 0 ]; then
 	PLATFORMS=("$@")
+else
+	# An engine from before the first one with a Windows library is packaged for the
+	# other four. sort -V puts a candidate after its version, so it counts as that.
+	first="$(sed -n 's/^const firstWindowsEngine = "\(.*\)"$/\1/p' "$(dirname "$0")/enginetag/main.go")"
+	if [ "$(printf '%s\n' "$first" "$TAG" | sort -V | head -n 1)" != "$first" ]; then
+		PLATFORMS=("${PLATFORMS[@]:0:4}")
+	fi
 fi
 
 # Git for Windows has sha256sum but keeps shasum off PATH.
