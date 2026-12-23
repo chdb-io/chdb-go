@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 // A writer that died between creating a version and moving head.json must not
@@ -44,6 +47,49 @@ func TestLocalBackendContinuesAfterAnUnpublishedVersion(t *testing.T) {
 	}
 	if string(head) != "3" {
 		t.Fatalf("head.json holds %q, want 3", head)
+	}
+}
+
+// While one name of a file is being removed, its other names cannot be opened.
+// That lasts a moment, so a reader must not fail because of it.
+func TestLocalBackendReadsWhileAnotherLinkIsRemoved(t *testing.T) {
+	ctx := context.Background()
+	backend := localBackend(t)
+	const key = "wal/1-1-aaaa1111.jsonl"
+	if _, err := backend.PutBytesIfAbsent(ctx, key, []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	path, err := backend.pathFor(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, read := range []func() error{
+		func() error {
+			_, _, err := backend.GetBytes(ctx, key)
+			return err
+		},
+		func() error {
+			reader, _, err := backend.OpenReader(ctx, key)
+			if err == nil {
+				err = reader.Close()
+			}
+			return err
+		},
+	} {
+		remover, err := windows.CreateFile(name, windows.DELETE,
+			windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+			nil, windows.OPEN_EXISTING, 0, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		time.AfterFunc(100*time.Millisecond, func() { windows.CloseHandle(remover) })
+		if err := read(); err != nil {
+			t.Error(err)
+		}
 	}
 }
 

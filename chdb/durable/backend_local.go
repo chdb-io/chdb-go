@@ -247,7 +247,11 @@ func (b *LocalBackend) OpenReader(_ context.Context, key string) (io.ReadCloser,
 	if err != nil {
 		return nil, false, err
 	}
-	f, err := os.Open(path)
+	var f *os.File
+	err = winfs.RetryInUse(func() error {
+		f, err = os.Open(path)
+		return err
+	})
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
 	}
