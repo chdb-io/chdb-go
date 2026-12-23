@@ -350,11 +350,10 @@ func (s *Session) close(forced bool) {
 		}
 		if forced {
 			sessMu.Lock()
-			idle := activeRefs == 0
-			sessMu.Unlock()
-			if idle && dir != "" {
+			if activeRefs == 0 && dir != "" {
 				_ = winfs.RemoveAll(dir)
 			}
+			sessMu.Unlock()
 		}
 		return
 	}
@@ -384,11 +383,12 @@ func (s *Session) close(forced bool) {
 	// forced suppresses release's automatic temp removal; Cleanup removes
 	// either kind of directory below once this was the last session.
 	last := s.release(forced)
-	sessMu.Unlock()
-
 	if forced && last && dir != "" {
+		// Still under sessMu, so that no new session opens the directory while it
+		// is being removed.
 		_ = winfs.RemoveAll(dir)
 	}
+	sessMu.Unlock()
 	close(done)
 }
 
