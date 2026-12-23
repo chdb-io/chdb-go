@@ -32,6 +32,7 @@ func TestVerifyDispatchCountsThePlatformsOfItsEngine(t *testing.T) {
 		{"v0.260703.1", four, true}, // published before there was a Windows library
 		{"v0.260703.1", five, false},
 		{"v0.261200.1", four, true},
+		{"v0.261200.0-rc.1.1", four, true}, // a candidate counts as its version
 		{"v0.261201.0-rc.1.1", four, false},
 		{"v0.261201.0-rc.1.1", five, true},
 		{"v0.261201.1", five, true},

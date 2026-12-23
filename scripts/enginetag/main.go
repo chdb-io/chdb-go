@@ -110,8 +110,7 @@ func verify(tag string) error {
 // tags published for engines before it name four platforms and are re-checked for
 // as long as they exist, so they have to stay valid.
 //
-// To be confirmed when the first release candidate with the asset is out. A
-// candidate of a version counts as that version. scripts/package-engine.sh reads
+// A candidate of a version counts as that version. scripts/package-engine.sh reads
 // the constant from here.
 const firstWindowsEngine = "v26.12.1"
 
