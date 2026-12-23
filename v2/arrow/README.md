@@ -53,16 +53,16 @@ The current release is `v2/arrow/v0.1.0-rc.1`, a release candidate that
 requires root bindings `v2.5.0-rc.2`; `go get` picks both.
 
 Download the dynamic library for your platform from the
-[chdb-core releases](https://github.com/chdb-io/chdb-core/releases/tag/v26.11.1).
+[chdb-core releases](https://github.com/chdb-io/chdb-core/releases/tag/v26.12.1-rc.1).
 The release assets are named `linux-x86_64-libchdb.tar.gz`,
 `linux-aarch64-libchdb.tar.gz`, `macos-x86_64-libchdb.tar.gz`,
-`macos-arm64-libchdb.tar.gz`, and, from chdb-core v26.12.1,
+`macos-arm64-libchdb.tar.gz`, and, from chdb-core v26.12.1-rc.1,
 `windows-x86_64-libchdb.tar.gz`. For example, from a directory where you want
 to keep the library (in Git Bash on Windows):
 
 ```sh
 asset=macos-arm64-libchdb.tar.gz  # replace with your platform's asset above
-base=https://github.com/chdb-io/chdb-core/releases/download/v26.11.1  # v26.12.1 or newer for Windows
+base=https://github.com/chdb-io/chdb-core/releases/download/v26.12.1-rc.1
 curl -fL -o "$asset" "$base/$asset"
 curl -fL -o SHA256SUMS "$base/SHA256SUMS"
 if command -v sha256sum >/dev/null; then

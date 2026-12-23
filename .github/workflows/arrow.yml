@@ -24,7 +24,6 @@ on:
 
 permissions:
   contents: read
-  actions: read # Temporary, for the step that downloads from chdb-core's CI.
 
 jobs:
   arrow:
@@ -37,7 +36,7 @@ jobs:
       run:
         shell: bash
     env:
-      CHDB_CORE_TAG: v26.11.2-rc.3
+      CHDB_CORE_TAG: v26.12.1-rc.1
       CGO_ENABLED: '1'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -45,24 +44,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.2'
-      # Temporary: libchdb.dll from chdb-io/chdb-core#396, until a chdb-core release has
-      # windows-x86_64-libchdb.tar.gz and CHDB_CORE_TAG moves to it.
-      # The condition of the next step goes with it.
-      - name: Download libchdb.dll from chdb-core's CI
-        if: runner.os == 'Windows'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          id=$(gh api "repos/chdb-io/chdb-core/actions/artifacts?name=chdb-windows-x86_64-libchdb&per_page=100" \
-            --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "windows-libchdb")][0].id')
-          gh api "repos/chdb-io/chdb-core/actions/artifacts/$id/zip" > artifact.zip
-          7z x -y artifact.zip && rm artifact.zip   # leaves windows-x86_64-libchdb.tar.gz
-          mkdir -p "$RUNNER_TEMP/chdb-core"
-          tar -xzf windows-x86_64-libchdb.tar.gz && mv libchdb.dll "$RUNNER_TEMP/chdb-core/"
-          echo "CHDB_ARROW_TEST_LIB=$RUNNER_TEMP/chdb-core/libchdb.dll" >> "$GITHUB_ENV"
       - name: Fetch and verify released libchdb
-        if: runner.os != 'Windows'
         run: |
           lib=libchdb.so
           case "${RUNNER_OS}-$(uname -m)" in

@@ -59,9 +59,9 @@ and a CPU with AVX2. There is no engine for ARM64 programs.
 
 `lib/embedded` does not carry an engine for Windows yet, so the library has to be
 installed. Download `windows-x86_64-libchdb.tar.gz` from the
-[chdb-core releases](https://github.com/chdb-io/chdb-core/releases) and put
-`libchdb.dll` next to your program or in a directory on `PATH`, or set
-`CHDB_LIB_PATH` to its full path. In a checkout of this repository,
+[chdb-core releases](https://github.com/chdb-io/chdb-core/releases), v26.12.1-rc.1
+or later, and put `libchdb.dll` next to your program or in a directory on `PATH`,
+or set `CHDB_LIB_PATH` to its full path. In a checkout of this repository,
 `./update_libchdb.sh` downloads it from Git Bash. Building needs no C compiler.
 
 - A data directory can be written `C:\data`, `C:/data` or `file:///C:/data`. In an

@@ -86,21 +86,6 @@ jobs:
         shell: bash
     steps:
     - uses: actions/checkout@v4
-    # Temporary: libchdb.dll from chdb-io/chdb-core#396, until a chdb-core release has
-    # windows-x86_64-libchdb.tar.gz and the engine pin moves to it.
-    - name: Download libchdb.dll from chdb-core's CI
-      if: runner.os == 'Windows'
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        id=$(gh api "repos/chdb-io/chdb-core/actions/artifacts?name=chdb-windows-x86_64-libchdb&per_page=100" \
-          --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "windows-libchdb")][0].id')
-        gh api "repos/chdb-io/chdb-core/actions/artifacts/$id/zip" > artifact.zip
-        7z x -y artifact.zip && rm artifact.zip   # leaves windows-x86_64-libchdb.tar.gz
-        # The step below then takes that file instead of a release asset.
-        sed -i "s|https://github.com/chdb-io/chdb-core/releases/download/[^/]*|file:///$(cygpath -m "$PWD")|" \
-          update_libchdb.sh
     - name: Fetch library
       run: ./update_libchdb.sh
     - name: Set up Go
@@ -151,21 +136,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v4
-    # Temporary: libchdb.dll from chdb-io/chdb-core#396, until a chdb-core release has
-    # windows-x86_64-libchdb.tar.gz and the engine pin moves to it.
-    - name: Download libchdb.dll from chdb-core's CI
-      if: runner.os == 'Windows'
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        id=$(gh api "repos/chdb-io/chdb-core/actions/artifacts?name=chdb-windows-x86_64-libchdb&per_page=100" \
-          --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == "windows-libchdb")][0].id')
-        gh api "repos/chdb-io/chdb-core/actions/artifacts/$id/zip" > artifact.zip
-        7z x -y artifact.zip && rm artifact.zip   # leaves windows-x86_64-libchdb.tar.gz
-        # The step below then takes that file instead of a release asset.
-        sed -i "s|https://github.com/chdb-io/chdb-core/releases/download/[^/]*|file:///$(cygpath -m "$PWD")|" \
-          scripts/package-engine.sh
     - uses: actions/setup-go@v5
       with:
         go-version: "1.21"
