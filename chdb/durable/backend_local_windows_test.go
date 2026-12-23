@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -49,13 +50,30 @@ func TestLocalBackendContinuesAfterAnUnpublishedVersion(t *testing.T) {
 func TestLocalBackendRefusesKeysThatAreNotFileNames(t *testing.T) {
 	ctx := context.Background()
 	backend := localBackend(t)
-	for _, key := range []string{"C:/dir/file", "wal/file:stream", "wal/NUL"} {
+	for _, key := range []string{"C:/dir/file", "wal/file:stream", "wal/NUL", "wal/file."} {
 		if _, _, err := backend.GetBytes(ctx, key); err == nil {
 			t.Errorf("reading %q should be refused", key)
 		}
 		if _, err := backend.PutBytesIfAbsent(ctx, key, []byte("x")); err == nil {
 			t.Errorf("writing %q should be refused", key)
 		}
+	}
+}
+
+// Windows would open another object's directory, or a device, under these names.
+func TestFileNamespaceRefusesIDsThatAreNotDirectoryNames(t *testing.T) {
+	root := t.TempDir()
+	ns, err := NewNamespace(fileURL(root), NamespaceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"tenant.", "tenant ", "tenant. .", "...", "a:b", "C:", "NUL", "com1", "COM\u00b9", "LPT9 "} {
+		if _, _, err := ns.Open(context.Background(), id, OpenOptions{}); err == nil || !strings.Contains(err.Error(), "directory name") {
+			t.Errorf("opening %q: %v", id, err)
+		}
+	}
+	if entries, err := os.ReadDir(root); err != nil || len(entries) != 0 {
+		t.Errorf("the refused ids left %v (err=%v)", entries, err)
 	}
 }
 

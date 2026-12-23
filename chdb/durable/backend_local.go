@@ -125,13 +125,30 @@ func init() {
 			return nil, newError(CategoryBackend,
 				"durable: a %s namespace needs an absolute path, got %q", u.Scheme, u.String())
 		}
+		if !isFileName(objectID) {
+			return nil, newError(CategoryBackend,
+				"durable: object id %q cannot be used as a directory name on this system", objectID)
+		}
 		return NewLocalBackend(filepath.Join(root, objectID))
 	}
 	RegisterBackendScheme("file", local)
 	RegisterBackendScheme("local", local)
 }
 
+// isFileName reports whether a path segment is the name of a file of its own on
+// this system. Windows reads some names as a drive, a device or an alternate
+// data stream, and drops the dots and spaces at the end of any other.
+func isFileName(name string) bool {
+	if runtime.GOOS == "windows" && strings.TrimRight(name, ". ") != name {
+		return false
+	}
+	return filepath.IsLocal(name)
+}
+
 // LocalBackend stores one object as a directory.
+//
+// Object ids that differ only in case name the same directory, and so the same
+// object, on Windows and on macOS with its default file system.
 type LocalBackend struct {
 	root string
 }
@@ -164,10 +181,10 @@ func (b *LocalBackend) pathFor(key string) (string, error) {
 	if full != b.root && !strings.HasPrefix(full, b.root+string(os.PathSeparator)) {
 		return "", newError(CategoryBackend, "durable: key %q escapes the object root", key)
 	}
-	// What is an ordinary name on POSIX can be a drive, a device or an
-	// alternate data stream on Windows.
-	if !filepath.IsLocal(filepath.FromSlash(key)) {
-		return "", newError(CategoryBackend, "durable: key %q is not a file name on this system", key)
+	for _, segment := range strings.Split(key, "/") {
+		if !isFileName(segment) {
+			return "", newError(CategoryBackend, "durable: key %q is not a file name on this system", key)
+		}
 	}
 	return full, nil
 }
