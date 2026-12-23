@@ -58,11 +58,11 @@ The release assets are named `linux-x86_64-libchdb.tar.gz`,
 `linux-aarch64-libchdb.tar.gz`, `macos-x86_64-libchdb.tar.gz`,
 `macos-arm64-libchdb.tar.gz`, and, from chdb-core v26.12.1,
 `windows-x86_64-libchdb.tar.gz`. For example, from a directory where you want
-to keep the library:
+to keep the library (in Git Bash on Windows):
 
 ```sh
 asset=macos-arm64-libchdb.tar.gz  # replace with your platform's asset above
-base=https://github.com/chdb-io/chdb-core/releases/download/v26.11.1
+base=https://github.com/chdb-io/chdb-core/releases/download/v26.11.1  # v26.12.1 or newer for Windows
 curl -fL -o "$asset" "$base/$asset"
 curl -fL -o SHA256SUMS "$base/SHA256SUMS"
 if command -v sha256sum >/dev/null; then
@@ -71,7 +71,7 @@ else
   grep "  $asset$" SHA256SUMS | shasum -a 256 -c -
 fi
 tar -xzf "$asset"
-export CHDB_LIB_PATH="$PWD/libchdb.so"
+export CHDB_LIB_PATH="$PWD/libchdb.so"  # libchdb.dll on Windows
 ```
 
 Stop if the checksum does not match. `CHDB_LIB_PATH` must be an **absolute path
