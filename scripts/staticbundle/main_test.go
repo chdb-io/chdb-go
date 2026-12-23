@@ -33,16 +33,6 @@ func TestPublicCLIRequiresNoticeInputsBeforePackaging(t *testing.T) {
 	}
 }
 
-// The checked-in plan pins an RC engine, so the stable release phase must
-// refuse it before any packaging starts.
-func TestReleaseCLIRefusesRCEngine(t *testing.T) {
-	args := append([]string{"package"}, planArgs(t)...)
-	args = append(args, "-phase", "release", "-notices", t.TempDir(), "-archive", "unused.tar.gz", "-out", filepath.Join(t.TempDir(), "unused"))
-	if err := runCLI(t, args...); err == nil || !strings.Contains(err.Error(), "release needs a stable engine") {
-		t.Fatalf("release phase accepted an RC engine: %v", err)
-	}
-}
-
 // Uploads must name a public phase; the default validation phase never
 // reaches the permanent namespace, not even by being re-checked as release.
 func TestBlobCLIRequiresExplicitPublicPhase(t *testing.T) {

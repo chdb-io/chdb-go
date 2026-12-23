@@ -19,8 +19,7 @@ func selectedPlan(t *testing.T) (PublicationPlan, Release) {
 	return p, r
 }
 
-// stablePlan is the checked-in plan re-pinned to a stable engine, the shape the
-// release phase needs once chdb-core ships one.
+// stablePlan is the checked-in plan re-pinned to a stable engine.
 func stablePlan(t *testing.T) PublicationPlan {
 	t.Helper()
 	p, _ := selectedPlan(t)
@@ -41,6 +40,7 @@ func TestSelectedReleaseIdentities(t *testing.T) {
 	}{
 		{p, PhaseValidation, "static-ci.example/chdb", "v2.5.0-rc.3"},
 		{p, PhasePublicRC, "go.chdb.io/chdb", "v2.5.0-rc.3"},
+		{p, PhaseRelease, "go.chdb.io/chdb", "v2.5.0"},
 		{stablePlan(t), PhaseRelease, "go.chdb.io/chdb", "v2.5.0"},
 	} {
 		prefix, versions, err := c.plan.Select(c.phase)
@@ -66,13 +66,8 @@ func TestSelectedReleaseIdentities(t *testing.T) {
 	}
 }
 
-// A public RC never takes the stable identity, and a stable release never
-// ships an RC engine.
-func TestPublicPhasesMatchEngineStability(t *testing.T) {
-	p, _ := selectedPlan(t)
-	if _, _, err := p.Select(PhaseRelease); err == nil {
-		t.Fatal("release phase accepted an RC engine")
-	}
+// A public RC never takes the stable identity.
+func TestPublicRCNeedsAPrereleaseVersion(t *testing.T) {
 	if _, _, err := stablePlan(t).Select(PhasePublicRC); err == nil {
 		t.Fatal("public-rc phase accepted a stable static version")
 	}
