@@ -30,6 +30,8 @@ func TestRequirePrivateDescriptor(t *testing.T) {
 		{"user profile", "O:" + me + "D:" + profile, ""},
 		{"owned by the administrators", "O:BAD:" + profile, ""},
 		{"creator owner", "O:" + me + "D:" + profile + "(A;OICIIO;FA;;;CO)", ""},
+		// What Python's tempfile.mkdtemp creates.
+		{"owner rights", "O:" + me + "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)", ""},
 		{"readable by everyone", "O:" + me + "D:" + profile + "(A;OICI;0x1200a9;;;WD)", ""},
 		{"denied to everyone", "O:" + me + "D:(D;OICI;FA;;;WD)" + profile, ""},
 
@@ -58,8 +60,27 @@ func TestRequirePrivateDescriptor(t *testing.T) {
 		}
 	}
 
+	// Rights given under a condition. Only the type of the entry is changed,
+	// because Wine does not read conditions in SDDL.
+	sd, err := windows.SecurityDescriptorFromString("O:" + me + "D:(A;;FA;;;WD)" + profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ace *windows.ACCESS_ALLOWED_ACE
+	if err := windows.GetAce(dacl, 0, &ace); err != nil {
+		t.Fatal(err)
+	}
+	ace.Header.AceType = accessAllowedCallbackAceType
+	if err := requirePrivateDescriptor("root", sd); err == nil || !strings.Contains(err.Error(), "writable by other users") {
+		t.Errorf("a root that everyone can write to under a condition: %v", err)
+	}
+
 	// No access control list at all, which lets everyone do everything.
-	sd, err := windows.NewSecurityDescriptor()
+	sd, err = windows.NewSecurityDescriptor()
 	if err != nil {
 		t.Fatal(err)
 	}

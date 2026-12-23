@@ -10,8 +10,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// fileDeleteChild is FILE_DELETE_CHILD, which x/sys/windows does not define.
-const fileDeleteChild = 0x40
+// FILE_DELETE_CHILD and ACCESS_ALLOWED_CALLBACK_ACE_TYPE, which x/sys/windows
+// does not define.
+const (
+	fileDeleteChild              = 0x40
+	accessAllowedCallbackAceType = 0x9
+)
 
 // plantRights are the access rights that let their holder put a file into a
 // directory, replace one in it, or grant itself the right to.
@@ -84,13 +88,19 @@ func requirePrivateDescriptor(root string, sd *windows.SECURITY_DESCRIPTOR) erro
 		if err := windows.GetAce(dacl, i, &ace); err != nil {
 			return fmt.Errorf("cannot read the access control list of %s: %w", root, err)
 		}
-		if ace.Header.AceType != windows.ACCESS_ALLOWED_ACE_TYPE || ace.Mask&plantRights == 0 {
+		// A callback entry grants its rights under a condition, which counts as
+		// granting them. It has the same layout, with the condition at the end.
+		allows := ace.Header.AceType == windows.ACCESS_ALLOWED_ACE_TYPE ||
+			ace.Header.AceType == accessAllowedCallbackAceType
+		if !allows || ace.Mask&plantRights == 0 {
 			continue
 		}
 		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
 		// CREATOR OWNER stands for whoever creates an entry, which the rest of
-		// the list limits to the same few.
-		if !trusted(sid) && !sid.IsWellKnown(windows.WinCreatorOwnerSid) {
+		// the list limits to the same few. OWNER RIGHTS stands for the owner,
+		// checked above; Python's mkdtemp grants it full control, for example.
+		if !trusted(sid) && !sid.IsWellKnown(windows.WinCreatorOwnerSid) &&
+			!sid.IsWellKnown(windows.WinCreatorOwnerRightsSid) {
 			return writableByOthers(root, accountName(sid))
 		}
 	}
