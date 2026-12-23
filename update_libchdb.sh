@@ -1,5 +1,5 @@
-
 #!/bin/bash
+set -e
 
 # The engine this repository is built and tested against. `make install` reads
 # it too, so both ways of fetching libchdb land on the same build. Keep it on
@@ -48,7 +48,7 @@ DOWNLOAD_URL="https://github.com/chdb-io/chdb-core/releases/download/$LATEST_REL
 echo "Downloading $PLATFORM from $DOWNLOAD_URL"
 
 # Download the file
-curl -L -o libchdb.tar.gz $DOWNLOAD_URL
+curl -fL -o libchdb.tar.gz $DOWNLOAD_URL
 
 # Untar the file
 tar -xzf libchdb.tar.gz
