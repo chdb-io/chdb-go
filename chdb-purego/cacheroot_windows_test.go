@@ -121,6 +121,45 @@ func TestRequirePrivateRootReadsTheDirectory(t *testing.T) {
 	}
 }
 
+// A list that inherits nothing does not show what others may do with the parent.
+func TestRequirePrivateRootChecksTheParents(t *testing.T) {
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine := "D:P(A;OICI;FA;;;" + user.User.Sid.String() + ")"
+	parent := filepath.Join(t.TempDir(), "shared")
+	root := filepath.Join(parent, "chdb-go")
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	setList := func(dir, sddl string) {
+		t.Helper()
+		sd, err := windows.SecurityDescriptorFromString(sddl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dacl, _, err := sd.DACL()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT,
+			windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setList(root, mine)
+	// As in C:\Windows\Temp, others may add entries, but not replace those of this user.
+	setList(parent, mine+"(A;;0x100026;;;BU)")
+	if err := requirePrivateRoot(root); err != nil {
+		t.Errorf("a parent that others can only add entries to: %v", err)
+	}
+	setList(parent, mine+"(A;;FA;;;WD)")
+	if err := requirePrivateRoot(root); err == nil || !strings.Contains(err.Error(), "replace the cache directory") {
+		t.Errorf("a parent that everyone has full control of: %v", err)
+	}
+}
+
 // The check is only worth having if it leaves the root real users get.
 func TestRequirePrivateRootAcceptsTheUserCacheDir(t *testing.T) {
 	dir, err := os.UserCacheDir()

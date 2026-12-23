@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 	"unsafe"
 
@@ -23,6 +24,11 @@ const plantRights = windows.FILE_WRITE_DATA | windows.FILE_APPEND_DATA | fileDel
 	windows.DELETE | windows.WRITE_DAC | windows.WRITE_OWNER |
 	windows.GENERIC_WRITE | windows.GENERIC_ALL
 
+// swapRights are the access rights to a directory that let their holder put
+// another one in the place of a directory below it, or grant itself the right to.
+const swapRights = fileDeleteChild | windows.DELETE | windows.WRITE_DAC | windows.WRITE_OWNER |
+	windows.GENERIC_ALL
+
 // requirePrivateRoot rejects a cache root that someone other than this user could
 // have put a file into, for the reason extract_unix.go gives: the file found
 // under the digest is loaded without looking at its content.
@@ -33,10 +39,14 @@ const plantRights = windows.FILE_WRITE_DATA | windows.FILE_APPEND_DATA | fileDel
 // machine anyway. Entries that only apply to what is created inside count too,
 // because the digest directory inherits them.
 //
-// Parent directories are not checked separately as they are on POSIX: access
-// lists are inherited, so a parent that others can change shows in the root's own
-// list.
+// As on POSIX, nobody else may be able to replace one of the parent directories
+// either. What they inherit to the root shows in its own list, but a list can be
+// protected from inheritance, as that of a directory from Python's mkdtemp is.
 func requirePrivateRoot(root string) error {
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+
 	fi, err := os.Stat(root)
 	if err != nil {
 		return err
@@ -45,25 +55,60 @@ func requirePrivateRoot(root string) error {
 		return fmt.Errorf("%s is not a directory", root)
 	}
 
-	sd, err := windows.GetNamedSecurityInfo(root, windows.SE_FILE_OBJECT,
+	sd, err := securityOf(root)
+	if err != nil {
+		return err
+	}
+	if err := requirePrivateDescriptor(root, sd); err != nil {
+		return err
+	}
+
+	for dir, parent := root, filepath.Dir(root); parent != dir; dir, parent = parent, filepath.Dir(parent) {
+		sd, err := securityOf(parent)
+		if err != nil {
+			return err
+		}
+		who, err := othersWith(swapRights, parent, sd, false)
+		if err != nil {
+			return err
+		}
+		if who != "" {
+			return fmt.Errorf("%s can be changed by other users (%s), who could replace the cache "+
+				"directory beneath it; point %s somewhere only this user can write", parent, who, CacheDirEnv)
+		}
+	}
+	return nil
+}
+
+func securityOf(dir string) (*windows.SECURITY_DESCRIPTOR, error) {
+	sd, err := windows.GetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT,
 		windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION)
 	if err != nil {
-		return fmt.Errorf("cannot read the access control list of %s: %w", root, err)
+		return nil, fmt.Errorf("cannot read the access control list of %s: %w", dir, err)
 	}
-	return requirePrivateDescriptor(root, sd)
+	return sd, nil
+}
+
+// trustedAccounts returns a function that tells whether an account is this user,
+// SYSTEM or the Administrators group.
+func trustedAccounts() (func(*windows.SID) bool, error) {
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return nil, fmt.Errorf("cannot determine the current user: %w", err)
+	}
+	return func(sid *windows.SID) bool {
+		return sid.Equals(user.User.Sid) ||
+			sid.IsWellKnown(windows.WinLocalSystemSid) ||
+			sid.IsWellKnown(windows.WinBuiltinAdministratorsSid)
+	}, nil
 }
 
 // requirePrivateDescriptor makes the check of requirePrivateRoot on what the
 // file system says about root.
 func requirePrivateDescriptor(root string, sd *windows.SECURITY_DESCRIPTOR) error {
-	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	trusted, err := trustedAccounts()
 	if err != nil {
-		return fmt.Errorf("cannot determine the current user: %w", err)
-	}
-	trusted := func(sid *windows.SID) bool {
-		return sid.Equals(user.User.Sid) ||
-			sid.IsWellKnown(windows.WinLocalSystemSid) ||
-			sid.IsWellKnown(windows.WinBuiltinAdministratorsSid)
+		return err
 	}
 
 	owner, _, err := sd.Owner()
@@ -75,41 +120,55 @@ func requirePrivateDescriptor(root string, sd *windows.SECURITY_DESCRIPTOR) erro
 			"there could not be trusted to be the one this build carries", root, accountName(owner))
 	}
 
+	who, err := othersWith(plantRights, root, sd, true)
+	if err != nil {
+		return err
+	}
+	if who != "" {
+		return fmt.Errorf("%s is writable by other users (%s), so a library placed there could "+
+			"not be trusted to be the one this build carries", root, who)
+	}
+	return nil
+}
+
+// othersWith returns the first account besides the trusted ones to which the access
+// control list of dir gives one of the rights, or "". inheritOnly says whether
+// entries count that only apply to what is created inside.
+func othersWith(rights windows.ACCESS_MASK, dir string, sd *windows.SECURITY_DESCRIPTOR, inheritOnly bool) (string, error) {
+	trusted, err := trustedAccounts()
+	if err != nil {
+		return "", err
+	}
 	dacl, _, err := sd.DACL()
 	if err != nil {
-		return fmt.Errorf("cannot read the access control list of %s: %w", root, err)
+		return "", fmt.Errorf("cannot read the access control list of %s: %w", dir, err)
 	}
 	if dacl == nil {
 		// No list at all, as on FAT volumes, means everyone has every right.
-		return writableByOthers(root, "everyone")
+		return "everyone", nil
 	}
 	for i := uint32(0); i < uint32(dacl.AceCount); i++ {
 		var ace *windows.ACCESS_ALLOWED_ACE
 		if err := windows.GetAce(dacl, i, &ace); err != nil {
-			return fmt.Errorf("cannot read the access control list of %s: %w", root, err)
+			return "", fmt.Errorf("cannot read the access control list of %s: %w", dir, err)
 		}
 		// A callback entry grants its rights under a condition, which counts as
 		// granting them. It has the same layout, with the condition at the end.
 		allows := ace.Header.AceType == windows.ACCESS_ALLOWED_ACE_TYPE ||
 			ace.Header.AceType == accessAllowedCallbackAceType
-		if !allows || ace.Mask&plantRights == 0 {
+		if !allows || ace.Mask&rights == 0 || !inheritOnly && ace.Header.AceFlags&windows.INHERIT_ONLY_ACE != 0 {
 			continue
 		}
 		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
 		// CREATOR OWNER stands for whoever creates an entry, which the rest of
-		// the list limits to the same few. OWNER RIGHTS stands for the owner,
-		// checked above; Python's mkdtemp grants it full control, for example.
+		// the list limits to the same few. OWNER RIGHTS stands for the owner, whom
+		// requirePrivateDescriptor checks; mkdtemp grants it full control.
 		if !trusted(sid) && !sid.IsWellKnown(windows.WinCreatorOwnerSid) &&
 			!sid.IsWellKnown(windows.WinCreatorOwnerRightsSid) {
-			return writableByOthers(root, accountName(sid))
+			return accountName(sid), nil
 		}
 	}
-	return nil
-}
-
-func writableByOthers(root, who string) error {
-	return fmt.Errorf("%s is writable by other users (%s), so a library placed there could "+
-		"not be trusted to be the one this build carries", root, who)
+	return "", nil
 }
 
 func accountName(sid *windows.SID) string {
