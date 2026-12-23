@@ -113,7 +113,7 @@ func TestFileNamespaceRefusesIDsThatAreNotDirectoryNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"tenant.", "tenant ", "tenant. .", "...", "a:b", "C:", "NUL", "com1", "COM\u00b9", "LPT9 "} {
+	for _, id := range []string{"tenant.", "tenant ", "tenant. .", "...", "a:b", "C:", "NUL", "aux.prod", "com1", "COM\u00b9", "LPT9 "} {
 		if _, _, err := ns.Open(context.Background(), id, OpenOptions{}); err == nil || !strings.Contains(err.Error(), "directory name") {
 			t.Errorf("opening %q: %v", id, err)
 		}

@@ -139,8 +139,15 @@ func init() {
 // this system. Windows reads some names as a drive, a device or an alternate
 // data stream, and drops the dots and spaces at the end of any other.
 func isFileName(name string) bool {
-	if runtime.GOOS == "windows" && strings.TrimRight(name, ". ") != name {
-		return false
+	if runtime.GOOS == "windows" {
+		if strings.TrimRight(name, ". ") != name {
+			return false
+		}
+		// Windows before 11 reads NUL.txt as the device NUL, too. An object must not
+		// depend on the version that created it.
+		if base, _, _ := strings.Cut(name, "."); base != "" && !filepath.IsLocal(strings.TrimRight(base, " ")) {
+			return false
+		}
 	}
 	return filepath.IsLocal(name)
 }
