@@ -95,6 +95,37 @@ func TestRequirePrivateDescriptor(t *testing.T) {
 	}
 }
 
+func TestRequireUnswappableBelow(t *testing.T) {
+	const other = "S-1-5-21-1-2-3-1001"
+	admins := "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
+
+	for _, tc := range []struct {
+		name string
+		sddl string
+		ok   bool
+	}{
+		// The lists of C:\ and C:\Windows\Temp.
+		{"system drive", "O:" + trustedInstaller + admins + "(A;OICI;0x1200a9;;;BU)(A;OICIIO;0x1301bf;;;AU)(A;;0x4;;;AU)", true},
+		{"system temporary directory", "O:SY" + admins + "(A;CI;0x100026;;;BU)(A;OICIIO;FA;;;CO)", true},
+
+		{"owned by another user", "O:" + other + admins, false},
+		{"users can delete entries", "O:SY" + admins + "(A;;0x40;;;BU)", false},
+		{"users can rename it", "O:SY" + admins + "(A;;0x10000;;;BU)", false},
+		{"users can change the list", "O:SY" + admins + "(A;;0x40000;;;BU)", false},
+		// As in the root of a data drive.
+		{"users can modify it", "O:SY" + admins + "(A;OICI;0x1301bf;;;AU)", false},
+	} {
+		sd, err := windows.SecurityDescriptorFromString(tc.sddl)
+		if err != nil {
+			t.Errorf("%s: %q: %v", tc.name, tc.sddl, err)
+			continue
+		}
+		if err := requireUnswappableBelow("parent", sd); (err == nil) != tc.ok {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+	}
+}
+
 func TestRequirePrivateRootReadsTheDirectory(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "chdb-go")
 	if err := os.Mkdir(root, 0o700); err != nil {

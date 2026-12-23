@@ -43,10 +43,6 @@ const swapRights = fileDeleteChild | windows.DELETE | windows.WRITE_DAC | window
 // either. What they inherit to the root shows in its own list, but a list can be
 // protected from inheritance, as that of a directory from Python's mkdtemp is.
 func requirePrivateRoot(root string) error {
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
-		root = resolved
-	}
-
 	fi, err := os.Stat(root)
 	if err != nil {
 		return err
@@ -68,14 +64,37 @@ func requirePrivateRoot(root string) error {
 		if err != nil {
 			return err
 		}
-		who, err := othersWith(swapRights, parent, sd, false)
-		if err != nil {
+		if err := requireUnswappableBelow(parent, sd); err != nil {
 			return err
 		}
-		if who != "" {
-			return fmt.Errorf("%s can be changed by other users (%s), who could replace the cache "+
-				"directory beneath it; point %s somewhere only this user can write", parent, who, CacheDirEnv)
-		}
+	}
+	return nil
+}
+
+// trustedInstaller is the service that owns the root of the system drive.
+const trustedInstaller = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
+
+// requireUnswappableBelow refuses a parent directory of the root when another user
+// could replace what is below it, or give itself the right to, as its owner can.
+func requireUnswappableBelow(parent string, sd *windows.SECURITY_DESCRIPTOR) error {
+	trusted, err := trustedAccounts()
+	if err != nil {
+		return err
+	}
+	owner, _, err := sd.Owner()
+	if err != nil {
+		return fmt.Errorf("cannot determine the owner of %s: %w", parent, err)
+	}
+
+	who := ""
+	if !trusted(owner) && owner.String() != trustedInstaller {
+		who = accountName(owner)
+	} else if who, err = othersWith(swapRights, parent, sd, false); err != nil {
+		return err
+	}
+	if who != "" {
+		return fmt.Errorf("%s can be changed by other users (%s), who could replace the cache "+
+			"directory beneath it; point %s somewhere only this user can write", parent, who, CacheDirEnv)
 	}
 	return nil
 }
@@ -162,7 +181,7 @@ func othersWith(rights windows.ACCESS_MASK, dir string, sd *windows.SECURITY_DES
 		sid := (*windows.SID)(unsafe.Pointer(&ace.SidStart))
 		// CREATOR OWNER stands for whoever creates an entry, which the rest of
 		// the list limits to the same few. OWNER RIGHTS stands for the owner, whom
-		// requirePrivateDescriptor checks; mkdtemp grants it full control.
+		// the callers check; Python's mkdtemp grants it full control, for example.
 		if !trusted(sid) && !sid.IsWellKnown(windows.WinCreatorOwnerSid) &&
 			!sid.IsWellKnown(windows.WinCreatorOwnerRightsSid) {
 			return accountName(sid), nil

@@ -78,6 +78,24 @@ func TestExtractIntoRefusesRootWritableByOthers(t *testing.T) {
 	}
 }
 
+// A link to the root can sit where others may replace it. Only what it points at
+// is checked, so that has to be what the library is loaded from as well.
+func TestExtractIntoLoadsFromBehindALink(t *testing.T) {
+	root := resolvedTempDir(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(root, link); err != nil {
+		t.Fatal(err)
+	}
+	engine, _ := fakeEngine([]byte("payload"))
+	path, err := extractInto(link, engine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(root, engine.Digest, engine.FileName); path != want {
+		t.Errorf("extracted to %s, want %s", path, want)
+	}
+}
+
 // Owning the root is not enough: whoever can write to a directory on the way to it
 // can rename it aside and leave a private-looking one of their own in its place.
 func TestRequirePrivateRootRejectsSwappableAncestor(t *testing.T) {

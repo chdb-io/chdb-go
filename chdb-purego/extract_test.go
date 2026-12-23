@@ -40,6 +40,17 @@ func fakeEngineVersion(version string, payload []byte) (*EmbeddedEngine, *int32)
 	}, &opens
 }
 
+// resolvedTempDir returns a temporary directory as the extraction names it:
+// without links, as /var is on macOS, and without short names on Windows.
+func resolvedTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func okLoad(string) (uintptr, error) { return 1, nil }
 
 func TestExtractWritesEngineUnderDigestDirectory(t *testing.T) {
@@ -236,8 +247,8 @@ func TestUnloadableDirectoryMovesToNextCandidate(t *testing.T) {
 	// Whether a directory permits mapping executable pages cannot be checked up
 	// front, so a load failure has to demote the candidate. Simulated here by
 	// refusing to load anything under the first candidate.
-	first := t.TempDir()
-	second := t.TempDir()
+	first := resolvedTempDir(t)
+	second := resolvedTempDir(t)
 	redirectCacheDirs(t, first, second)
 
 	e, _ := fakeEngine([]byte("payload"))

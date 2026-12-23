@@ -105,6 +105,13 @@ func extractInto(root string, e *EmbeddedEngine) (string, error) {
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		return "", err
 	}
+	// The links on the way are resolved once, and only the result is used from here
+	// on: a link planted as any component is judged by what it points at, and
+	// replacing one after the check changes nothing. If that fails, the path is
+	// checked as it is, which covers the directories that hold the links.
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
 	if err := requirePrivateRoot(root); err != nil {
 		return "", err
 	}

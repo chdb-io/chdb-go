@@ -42,12 +42,6 @@ import (
 // without the sticky bit is refused rather than worked around, because there is no
 // way to hold the path still afterwards.
 func requirePrivateRoot(root string) error {
-	// Resolved first, so that a symlink planted as any component is judged by what
-	// it actually points at rather than by the name it was reached under.
-	if resolved, err := filepath.EvalSymlinks(root); err == nil {
-		root = resolved
-	}
-
 	fi, err := os.Stat(root)
 	if err != nil {
 		return err
