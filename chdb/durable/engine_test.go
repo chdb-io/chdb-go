@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,10 +58,20 @@ func requireEngine(t *testing.T) {
 	t.Skip(message)
 }
 
+// fileURL is the file: URL of an absolute path, which has no leading slash when
+// it starts with a Windows drive.
+func fileURL(path string) string {
+	path = filepath.ToSlash(path)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return (&url.URL{Scheme: "file", Path: path}).String()
+}
+
 // realNamespace binds a namespace to a directory on disk with the real engine.
 func realNamespace(t *testing.T, root string) *Namespace {
 	t.Helper()
-	ns, err := NewNamespace("file://"+root, NamespaceOptions{
+	ns, err := NewNamespace(fileURL(root), NamespaceOptions{
 		Owner:       "engine-test",
 		ScratchRoot: t.TempDir(),
 	})

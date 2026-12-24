@@ -18,9 +18,10 @@ install:
 # that copy when it exists, so `make update_libchdb && make test` works without
 # a system-wide install.
 test:
-	@if [ -f "$(CURDIR)/libchdb.so" ] && [ -z "$$CHDB_LIB_PATH" ]; then \
-		echo "using $(CURDIR)/libchdb.so"; \
-		CHDB_LIB_PATH="$(CURDIR)/libchdb.so" go test -v -coverprofile=coverage.out ./...; \
+	@lib=libchdb.so; [ "$$(go env GOOS)" != windows ] || lib=libchdb.dll; \
+	if [ -f "$(CURDIR)/$$lib" ] && [ -z "$$CHDB_LIB_PATH" ]; then \
+		echo "using $(CURDIR)/$$lib"; \
+		CHDB_LIB_PATH="$(CURDIR)/$$lib" go test -v -coverprofile=coverage.out ./...; \
 	else \
 		go test -v -coverprofile=coverage.out ./...; \
 	fi
@@ -34,4 +35,4 @@ run:
 	go run main.go
 
 build:
-	go build -o chdb-go main.go
+	go build -o chdb-go$$(go env GOEXE) main.go

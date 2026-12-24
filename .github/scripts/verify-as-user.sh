@@ -98,7 +98,7 @@ ARCHIVE_LISTING="$(unzip -l "$PROXY/$MODULE_PATH/@v/$VERSION.zip")"
 
 # The engine is a release artifact, never part of the module. If it ever shows
 # up in the archive, the module has grown a few hundred megabytes by accident.
-if echo "$ARCHIVE_LISTING" | grep -qE 'libchdb\.(so|dylib|zst)'; then
+if echo "$ARCHIVE_LISTING" | grep -qE 'libchdb\.(so|dylib|dll|zst)'; then
 	echo "FAIL: the module archive contains a libchdb binary" >&2
 	exit 1
 fi

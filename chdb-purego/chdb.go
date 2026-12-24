@@ -9,7 +9,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"golang.org/x/sys/unix"
+	"github.com/chdb-io/chdb-go/v2/internal/winfs"
 )
 
 type result struct {
@@ -376,6 +376,7 @@ func NewConnectionFromConnString(conn_string string) (ChdbConn, error) {
 		if strings.HasPrefix(workingStr, "///") {
 			workingStr = workingStr[2:] // Remove two slashes, keep one
 		}
+		workingStr = winfs.TrimDriveSlash(workingStr)
 	}
 
 	// Split path and parameters
@@ -411,7 +412,7 @@ func NewConnectionFromConnString(conn_string string) (ChdbConn, error) {
 	}
 
 	// Convert relative paths to absolute if needed
-	if path != "" && !strings.HasPrefix(path, "/") && path != ":memory:" {
+	if path != "" && !filepath.IsAbs(path) && path != ":memory:" {
 		absPath, err := filepath.Abs(path)
 		if err != nil {
 			return nil, fmt.Errorf("failed to resolve path: %s", path)
@@ -443,7 +444,7 @@ func NewConnectionFromConnString(conn_string string) (ChdbConn, error) {
 
 		if !isReadOnly {
 			// Check write permissions by attempting to create a file
-			if err := unix.Access(path, unix.W_OK); err != nil {
+			if err := checkWritable(path); err != nil {
 				return nil, fmt.Errorf("no write permission for directory: %s", path)
 			}
 		}

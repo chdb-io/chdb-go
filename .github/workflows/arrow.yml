@@ -30,10 +30,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        os: [ubuntu-24.04, macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     env:
-      CHDB_CORE_TAG: v26.11.2-rc.3
+      CHDB_CORE_TAG: v26.12.1-rc.1
       CGO_ENABLED: '1'
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -43,20 +46,25 @@ jobs:
           go-version: '1.23.2'
       - name: Fetch and verify released libchdb
         run: |
+          lib=libchdb.so
           case "${RUNNER_OS}-$(uname -m)" in
             Linux-x86_64) asset=linux-x86_64-libchdb.tar.gz ;;
             Linux-aarch64) asset=linux-aarch64-libchdb.tar.gz ;;
             macOS-x86_64) asset=macos-x86_64-libchdb.tar.gz ;;
             macOS-arm64) asset=macos-arm64-libchdb.tar.gz ;;
+            Windows-x86_64) asset=windows-x86_64-libchdb.tar.gz; lib=libchdb.dll ;;
             *) echo "unsupported runner architecture" >&2; exit 1 ;;
           esac
           mkdir -p "$RUNNER_TEMP/chdb-core"
           gh release download "$CHDB_CORE_TAG" -R chdb-io/chdb-core \
             -p "$asset" -p SHA256SUMS -D "$RUNNER_TEMP/chdb-core"
           cd "$RUNNER_TEMP/chdb-core"
-          grep "  $asset$" SHA256SUMS | shasum -a 256 -c -
+          sha256=(shasum -a 256)
+          # Git for Windows has sha256sum but keeps shasum off PATH.
+          command -v shasum >/dev/null || sha256=(sha256sum)
+          grep "  $asset$" SHA256SUMS | "${sha256[@]}" -c -
           tar -xzf "$asset"
-          echo "CHDB_ARROW_TEST_LIB=$RUNNER_TEMP/chdb-core/libchdb.so" >> "$GITHUB_ENV"
+          echo "CHDB_ARROW_TEST_LIB=$RUNNER_TEMP/chdb-core/$lib" >> "$GITHUB_ENV"
       - name: Test optional module with in-repository root dependency
         run: |
           export GOWORK="$RUNNER_TEMP/chdb-arrow.work"
@@ -64,4 +72,5 @@ jobs:
           cd v2/arrow
           go vet ./...
           GOEXPERIMENT=cgocheck2 GODEBUG=cgocheck=1 go test -count=5 -timeout=180s ./...
-          go test -race -timeout=180s ./...
+          # The race detector checks the same Go code on Linux and macOS.
+          [ "$RUNNER_OS" = Windows ] || go test -race -timeout=180s ./...

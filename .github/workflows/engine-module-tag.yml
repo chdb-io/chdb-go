@@ -20,7 +20,7 @@ on:
   push:
     tags: ['lib/**']
   # A push carrying more than three tags creates no event at all — not a partial
-  # one — and a release is four platform tags. package-engine.sh prints one push
+  # one — and a release is five platform tags. package-engine.sh prints one push
   # per tag for that reason, but an instruction is not a guarantee, and this check
   # is worthless if the one release that skips it is the one that was wrong. So
   # every published tag is re-checked on a schedule regardless of how it arrived,

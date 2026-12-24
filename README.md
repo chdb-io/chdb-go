@@ -26,6 +26,8 @@ The engine is looked up at runtime — see [where the engine is loaded
 from](#where-the-engine-is-loaded-from). Upgrading `chdb-go` does not upgrade the
 engine, so re-run the installer, or `update_libchdb.sh`, to move both together.
 
+On Windows there is no installer; see [Windows](#windows).
+
 ### From the build
 
 One blank import and nothing needs installing — the engine travels inside the binary
@@ -39,6 +41,8 @@ This is what you want for a self-contained binary, a `FROM scratch` image, or
 anywhere you cannot ask for an install step. See [engine
 modules](#engine-modules).
 
+`lib/embedded` does not cover Windows yet; see [Windows](#windows).
+
 ### The CLI
 
 ```
@@ -47,6 +51,26 @@ $GOPATH/bin/chdb-go            # with or without a persistent --path
 ```
 
 The CLI resolves the engine the same way, so it needs one installed on the machine.
+
+### Windows
+
+Windows is supported on x86_64: Windows 10 1607 / Windows Server 2016 or later,
+and a CPU with AVX2. There is no engine for ARM64 programs.
+
+`lib/embedded` does not carry an engine for Windows yet, so the library has to be
+installed. Download `windows-x86_64-libchdb.tar.gz` from the
+[chdb-core releases](https://github.com/chdb-io/chdb-core/releases), v26.12.1-rc.1
+or later, and put `libchdb.dll` next to your program or in a directory on `PATH`,
+or set `CHDB_LIB_PATH` to its full path. In a checkout of this repository,
+`./update_libchdb.sh` downloads it from Git Bash. Building needs no C compiler.
+
+- A data directory can be written `C:\data`, `C:/data` or `file:///C:/data`. In an
+  SQL string a backslash starts an escape sequence, so use `file('C:/data/x.parquet')`.
+- Windows does not remove files that are open. Close the sessions on a data
+  directory before removing it.
+- Queries are parsed on a thread of the Go runtime, which has a 2 MiB stack on
+  Windows. An expression nested more than about 100 levels deep fails there with
+  `Stack size too large`; Linux allows several times that.
 
 ### Optional Arrow module
 
@@ -81,7 +105,7 @@ chdb-core v26.11.2-rc.1, on Linux and macOS (amd64, arm64). See the
    [engine modules](#engine-modules). Nothing below is tried.
 3. The directory holding the running executable.
 4. `PATH`.
-5. `/usr/local/lib`, `/opt/homebrew/lib` and `/usr/lib`.
+5. `/usr/local/lib`, `/opt/homebrew/lib` and `/usr/lib`, except on Windows.
 6. The directories in `LD_LIBRARY_PATH`, `DYLD_LIBRARY_PATH` and
    `DYLD_FALLBACK_LIBRARY_PATH`.
 7. The dynamic loader, by name — this is what reaches an `ldconfig`-registered

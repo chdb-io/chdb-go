@@ -79,7 +79,7 @@ func verify(tag string) error {
 	}
 
 	if path.Base(moddir) == "embedded" {
-		return verifyDispatch(tag, moddir, version)
+		return verifyDispatch(tag, moddir, version, platformCount(wantEngine))
 	}
 
 	file := path.Join(moddir, "engine_data.go")
@@ -106,6 +106,30 @@ func verify(tag string) error {
 	return nil
 }
 
+// firstWindowsEngine is the first chdb-core release with a Windows library. The
+// tags published for engines before it name four platforms and are re-checked for
+// as long as they exist, so they have to stay valid.
+//
+// A candidate of a version counts as that version. scripts/package-engine.sh reads
+// the constant from here.
+const firstWindowsEngine = "v26.12.1"
+
+// platformCount is the number of platform modules lib/embedded names for an
+// engine release.
+func platformCount(engine string) int {
+	if releaseNumber(engine) < releaseNumber(firstWindowsEngine) {
+		return 4
+	}
+	return 5
+}
+
+// releaseNumber orders engine releases, which have two digits per field at most.
+func releaseNumber(engine string) int {
+	var major, minor, patch int
+	fmt.Sscanf(engine, "v%d.%d.%d", &major, &minor, &patch)
+	return major*10000 + minor*100 + patch
+}
+
 var requireRe = regexp.MustCompile(`(?m)^\s*(github\.com/chdb-io/chdb-go/lib/[a-z0-9-]+)\s+(\S+)`)
 
 // verifyDispatch checks lib/embedded, which carries no engine of its own — it only
@@ -113,7 +137,7 @@ var requireRe = regexp.MustCompile(`(?m)^\s*(github\.com/chdb-io/chdb-go/lib/[a-
 // its tag and those versions agree: tagging it v0.260700.2 while its go.mod still
 // points at v0.260700.1 would publish a version claiming an engine packaging it
 // does not bring.
-func verifyDispatch(tag, moddir, version string) error {
+func verifyDispatch(tag, moddir, version string, platforms int) error {
 	file := path.Join(moddir, "go.mod")
 	data, err := os.ReadFile(file)
 	if err != nil {
@@ -133,11 +157,11 @@ func verifyDispatch(tag, moddir, version string) error {
 				"two have to be the same", tag, file, mod, got)
 		}
 	}
-	if found != 4 {
-		return fmt.Errorf("%s requires %d platform modules, expected 4 — a platform that is "+
-			"missing here is one this module silently does not cover", file, found)
+	if found != platforms {
+		return fmt.Errorf("%s requires %d platform modules, expected %d — a platform that is "+
+			"missing here is one this module silently does not cover", file, found, platforms)
 	}
 
-	fmt.Printf("%s: dispatches to 4 platform modules, all at %s\n", tag, version)
+	fmt.Printf("%s: dispatches to %d platform modules, all at %s\n", tag, platforms, version)
 	return nil
 }

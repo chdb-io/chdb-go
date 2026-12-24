@@ -10,15 +10,15 @@ There are three phases (`-phase`):
 | Layer | `validation` (CI only) | `public-rc` | `release` (stable) |
 | --- | --- | --- | --- |
 | Module prefix | `static-ci.example/chdb` | `go.chdb.io/chdb` | `go.chdb.io/chdb` |
-| chdb-core | v26.11.2-rc.3 | v26.11.2-rc.3 | next stable chdb-core, re-pinned and re-validated |
+| chdb-core | v26.11.2-rc.3 | v26.11.2-rc.3 | the engine to release, stable or a candidate, re-pinned and re-validated |
 | Root bindings | v2.5.0-rc.3 (checkout snapshot) | v2.5.0-rc.3 (published tag) | v2.5.0 |
 | Arrow module tag | v2/arrow/v0.1.0-rc.2 (checkout snapshot) | v2/arrow/v0.1.0-rc.2 (published tag) | v2/arrow/v0.1.0 |
-| Static engine module version | v0.261102.0-rc.3.1 | v0.261102.0-rc.3.1 | derived from the stable engine |
+| Static engine module version | v0.261102.0-rc.3.1 | v0.261102.0-rc.3.1 | derived from that engine |
 
 `public-rc` uses the validation RC versions at the permanent namespace, so the
 public RC depends on exactly what CI validated. It accepts only a prerelease
-static version, so it never takes a stable identity; `release` accepts only a
-stable engine. Both public phases need `-notices`, and every Blob or publish
+static version, so it never takes a stable identity; `release` accepts a stable
+engine or a candidate. Both public phases need `-notices`, and every Blob or publish
 command must name one of them: the default `validation` phase never uploads.
 
 ## Local and CI validation
@@ -96,9 +96,9 @@ for development. Outputs must not exist and must be outside the checkout.
    `v2.5.0-rc.3`. Upload and deploy it only after exact, separately confirmed
    inventories, then run the public cold-cache, default proxy/checksum and
    offline acceptance on all four targets.
-6. After RC acceptance and a stable chdb-core release, re-pin
-   `static-release.json` and pass the four-platform CI again, then tag the
-   tested root as `v2.5.0`. Update Arrow's root
+6. After RC acceptance, re-pin `static-release.json` to the engine to release,
+   or raise the packaging revision to release the engine of the public RC, and
+   pass the four-platform CI again, then tag the tested root as `v2.5.0`. Update Arrow's root
    requirement to `v2.5.0`, refresh its real `go.sum` from the published root,
    validate it externally, then tag `v2/arrow/v0.1.0`. Do not fabricate checksums
    before the root version exists.
@@ -111,8 +111,9 @@ for development. Outputs must not exist and must be outside the checkout.
 The stable static version is immutable. Do not first publish
 a static version requiring `v2.5.0-rc.3`, then overwrite its ZIP or go.mod to
 require `v2.5.0`. The public RC (`v0.261102.0-rc.3.1`, requiring the root RC)
-and the stable release (a stable engine version, requiring `v2.5.0`) are
-different versions at the permanent path; neither replaces the other. Fixes after that publication need a new packaging revision.
+and the stable release (another engine or packaging revision, requiring `v2.5.0`)
+are different versions at the permanent path; neither replaces the other. Fixes
+after that publication need a new packaging revision.
 
 Publishing a Git tag makes a Go version discoverable; creating a GitHub Release
 is a different action. The existing `release.yml` responds to GitHub Release
@@ -144,7 +145,7 @@ through these steps:
    adapter in the root checks that the linked engine has its header's version.
    Then tag `v2/arrow/vX.Y.Z` if Arrow changed. Each tag push is confirmed.
 5. **Package.** Dispatch `static-modules.yml` with `platform_set=all` and
-   `phase=public-rc` (or `release` for a stable engine). Keep the complete
+   `phase=public-rc` (or `release`). Keep the complete
    bundle and `blob-plan.json` artifacts.
 6. **Upload and deploy (confirmed separately).** Recompute the plan locally and
    check its `approval_id`, then `blob-publish`. Generate the site with

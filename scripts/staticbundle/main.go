@@ -121,7 +121,7 @@ func mainErr() error {
 			Bindings string                       `json:"selected_bindings"`
 			Arrow    string                       `json:"selected_arrow"`
 			Notice   string                       `json:"notice"`
-		}{*publication, *phase, *prefix, *bindings, arrowVersion, "LOCAL PLAN ONLY. validation snapshots use the CI namespace. public-rc publishes a prerelease static version at the permanent namespace only after its RC root (and Arrow) tags resolve publicly; release publishes a stable engine only after stable root bindings resolve. Never overwrite a published static version to change its dependencies. No tags, DNS, uploads or deployments are performed."})
+		}{*publication, *phase, *prefix, *bindings, arrowVersion, "LOCAL PLAN ONLY. validation snapshots use the CI namespace. public-rc publishes a prerelease static version at the permanent namespace only after its RC root (and Arrow) tags resolve publicly; release publishes the engine, stable or a release candidate, only after stable root bindings resolve. Never overwrite a published static version to change its dependencies. No tags, DNS, uploads or deployments are performed."})
 	case "probe":
 		if *out == "" {
 			return fmt.Errorf("probe requires -out and -module-prefix")

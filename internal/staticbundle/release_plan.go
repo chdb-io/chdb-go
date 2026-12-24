@@ -62,8 +62,8 @@ func ReadPublicationPlan(filename string, release Release) (PublicationPlan, err
 // Phases: validation snapshots the checkout under the planned RC versions in
 // the non-public CI namespace. public-rc publishes those same RC versions at the
 // permanent namespace, and only for a prerelease static version, so it never
-// takes the stable identity. release publishes the stable versions, and only
-// for a stable engine.
+// takes the stable identity. release publishes the stable versions, with a stable
+// engine or a release candidate of one.
 const (
 	PhaseValidation = "validation"
 	PhasePublicRC   = "public-rc"
@@ -81,9 +81,6 @@ func (p PublicationPlan) Select(phase string) (string, BindingVersions, error) {
 		}
 		return p.Prefix, p.Validation.BindingVersions, nil
 	case PhaseRelease:
-		if prerelease {
-			return "", BindingVersions{}, fmt.Errorf("release needs a stable engine; %s pins prerelease %s", p.Engine, p.StaticVersion)
-		}
 		return p.Prefix, p.Release, nil
 	default:
 		return "", BindingVersions{}, fmt.Errorf("phase must be validation, public-rc or release")

@@ -3,12 +3,9 @@ package chdbpurego
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
-
-	"github.com/ebitengine/purego"
 )
 
 // LibPathEnv names the environment variable that points directly at a libchdb
@@ -22,8 +19,11 @@ const LibPathEnv = "CHDB_LIB_PATH"
 // Mach-O dynamic library, so on darwin both spellings have to be tried; a
 // Homebrew install uses libchdb.dylib.
 func libFileNames() []string {
-	if runtime.GOOS == "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
 		return []string{"libchdb.so", "libchdb.dylib"}
+	case "windows":
+		return []string{"libchdb.dll"}
 	}
 	return []string{"libchdb.so"}
 }
@@ -58,7 +58,7 @@ func (e *notFoundError) Error() string {
 		fmt.Fprintf(&b, "  %-22s %-44s %s\n", a.origin, a.path, reason)
 	}
 	b.WriteString("\nfix one of:\n")
-	fmt.Fprintf(&b, "  install the library system-wide:  curl -sL https://lib.chdb.io | bash\n")
+	fmt.Fprintf(&b, "  %s\n", installHint)
 	fmt.Fprintf(&b, "  place libchdb next to the executable\n")
 	fmt.Fprintf(&b, "  point %s at an existing copy\n", LibPathEnv)
 	return b.String()
@@ -105,14 +105,14 @@ func searchPaths() []attempt {
 	// finds the file only if it carries the executable bit, which is why
 	// update_libchdb.sh chmod +x's a shared library.
 	for _, n := range names {
-		if p, err := exec.LookPath(n); err == nil {
+		if p, err := lookPath(n); err == nil {
 			if abs, err := filepath.Abs(p); err == nil {
 				out = append(out, attempt{origin: "PATH", path: abs})
 			}
 		}
 	}
 
-	for _, dir := range []string{"/usr/local/lib", "/opt/homebrew/lib", "/usr/lib"} {
+	for _, dir := range systemLibDirs {
 		for _, n := range names {
 			out = append(out, attempt{origin: "system path", path: filepath.Join(dir, n)})
 		}
@@ -151,13 +151,6 @@ func searchPaths() []attempt {
 	return out
 }
 
-// dlopenLibrary is the single place the loader flags are chosen. RTLD_GLOBAL is
-// required: the engine's own internal references resolve against the global
-// namespace once it is loaded.
-func dlopenLibrary(path string) (uintptr, error) {
-	return purego.Dlopen(path, purego.RTLD_NOW|purego.RTLD_GLOBAL)
-}
-
 // openLibrary loads libchdb and returns its handle and the absolute path it was
 // loaded from.
 //
@@ -173,6 +166,10 @@ func dlopenLibrary(path string) (uintptr, error) {
 // that engine, so the version is fixed by the build rather than by whatever the
 // host happens to have installed.
 func openLibrary() (uintptr, string, error) {
+	if runtime.GOOS == "windows" && runtime.GOARCH != "amd64" {
+		return 0, "", fmt.Errorf("chdb: there is no libchdb for windows/%s, only for x86_64; build the program with GOARCH=amd64", runtime.GOARCH)
+	}
+
 	if raw := os.Getenv(LibPathEnv); raw != "" {
 		abs, err := filepath.Abs(raw)
 		if err != nil {

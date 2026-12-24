@@ -28,8 +28,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        os: [ubuntu-latest, macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -60,7 +63,13 @@ jobs:
       # Same path as the regular jobs: system-wide, so the CLI finds it too.
       # CHDB_ENGINE_VERSION is already in the environment and overrides the pin.
       - name: Fetch the published engine
+        if: runner.os != 'Windows'
         run: make install
+
+      # Windows has no system-wide place for it; make test and the CLI find it here.
+      - name: Fetch the published engine for Windows
+        if: runner.os == 'Windows'
+        run: ./update_libchdb.sh
 
       - name: Build
         run: |
@@ -71,6 +80,7 @@ jobs:
         run: make test
 
       - name: Test with race detector
+        if: runner.os != 'Windows'
         run: go test -race -timeout=180s ./...
 
       - name: Test main
@@ -159,8 +169,8 @@ jobs:
           fi
 
           {
-            echo "The release check ran the suite against \`$ENGINE_VERSION\` on Linux and"
-            echo "macOS and it passed, so the engine can be adopted. This moves the pin"
+            echo "The release check ran the suite against \`$ENGINE_VERSION\` on Linux,"
+            echo "macOS and Windows and it passed, so the engine can be adopted. This moves the pin"
             echo "$current → \`$ENGINE_VERSION\`; \`make install\` and \`update_libchdb.sh\`"
             echo "both read it."
             echo

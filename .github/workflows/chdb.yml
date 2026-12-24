@@ -75,6 +75,34 @@ jobs:
     - name: Test main
       run: ./chdb-go "SELECT 12345"
 
+  build_windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    # For the reason given in build_linux.
+    env:
+      CHDB_REQUIRE_DURABLE_ABI: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@v4
+    - name: Fetch library
+      run: ./update_libchdb.sh
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: "1.21"
+    - name: Build
+      run: |
+          go mod tidy
+          make build
+    - name: Test
+      run: make test
+    # The race detector stays with Linux and macOS: it needs a C compiler and
+    # checks the same Go code.
+    - name: Test main
+      run: ./chdb-go.exe "SELECT 12345" | grep -x 12345
+
   # Building and testing inside the repository does not prove that what users
   # download works. This job packages the commit the way the module proxy does
   # and consumes it from outside the repository, which catches a build that
@@ -97,14 +125,14 @@ jobs:
   # published: package the engine, build a program that carries it, and run it
   # with nothing installed on the machine.
   #
-  # Only two of the four published platforms are covered here, because these are
-  # the runner labels that are reliably available. linux-arm64 and darwin-amd64
-  # are packaged by the same script and checked at release time.
+  # Only three of the five platforms are covered here, because these are the
+  # runner labels that are reliably available. linux-arm64 and darwin-amd64 are
+  # packaged by the same script and checked at release time.
   embedded_engine:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        os: [ubuntu-latest, macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v4
@@ -112,4 +140,5 @@ jobs:
       with:
         go-version: "1.21"
     - name: Carry the engine in the binary
+      shell: bash
       run: .github/scripts/verify-embedded-engine.sh

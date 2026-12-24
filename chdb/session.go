@@ -9,6 +9,7 @@ import (
 
 	chdbpurego "github.com/chdb-io/chdb-go/v2/chdb-purego"
 	"github.com/chdb-io/chdb-go/v2/internal/nativearrow"
+	"github.com/chdb-io/chdb-go/v2/internal/winfs"
 )
 
 // chDB embeds a single ClickHouse engine (EmbeddedServer) per process: the
@@ -80,6 +81,7 @@ func resolveTarget(p string) (key, dir string) {
 		if strings.HasPrefix(s, "///") {
 			s = s[2:]
 		}
+		s = winfs.TrimDriveSlash(s)
 	}
 	if i := strings.IndexByte(s, '?'); i != -1 {
 		s = s[:i]
@@ -160,7 +162,7 @@ func NewSession(paths ...string) (*Session, error) {
 	conn, err := initConnection(connStr)
 	if err != nil {
 		if createdTemp != "" {
-			_ = os.RemoveAll(createdTemp)
+			_ = winfs.RemoveAll(createdTemp)
 		}
 		return nil, err
 	}
@@ -348,11 +350,10 @@ func (s *Session) close(forced bool) {
 		}
 		if forced {
 			sessMu.Lock()
-			idle := activeRefs == 0
-			sessMu.Unlock()
-			if idle && dir != "" {
-				_ = os.RemoveAll(dir)
+			if activeRefs == 0 && dir != "" {
+				_ = winfs.RemoveAll(dir)
 			}
+			sessMu.Unlock()
 		}
 		return
 	}
@@ -382,11 +383,12 @@ func (s *Session) close(forced bool) {
 	// forced suppresses release's automatic temp removal; Cleanup removes
 	// either kind of directory below once this was the last session.
 	last := s.release(forced)
-	sessMu.Unlock()
-
 	if forced && last && dir != "" {
-		_ = os.RemoveAll(dir)
+		// Still under sessMu, so that no new session opens the directory while it
+		// is being removed.
+		_ = winfs.RemoveAll(dir)
 	}
+	sessMu.Unlock()
 	close(done)
 }
 
@@ -400,7 +402,7 @@ func (s *Session) release(forced bool) (last bool) {
 	}
 	if activeRefs == 0 {
 		if !forced && activeTemp && activePath != "" {
-			_ = os.RemoveAll(activePath)
+			_ = winfs.RemoveAll(activePath)
 		}
 		activePath = ""
 		activeTemp = false

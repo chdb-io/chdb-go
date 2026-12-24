@@ -194,5 +194,7 @@ Temporary Items
 
 # End of https://www.toptal.com/developers/gitignore/api/go,macos,linux,goland
 
-# Headers extracted by update_libchdb.sh alongside the library
+# Extracted by update_libchdb.sh alongside the library
 chdb.hpp
+chdb.lib
+libchdb.dll.a

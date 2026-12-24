@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +38,17 @@ func fakeEngineVersion(version string, payload []byte) (*EmbeddedEngine, *int32)
 			return io.NopCloser(bytes.NewReader(payload)), nil
 		},
 	}, &opens
+}
+
+// resolvedTempDir returns a temporary directory as the extraction names it:
+// without links, as /var is on macOS, and without short names on Windows.
+func resolvedTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 func okLoad(string) (uintptr, error) { return 1, nil }
@@ -68,7 +80,7 @@ func TestExtractWritesEngineUnderDigestDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm()&0o111 == 0 {
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
 		t.Errorf("extracted library is not executable: %v", info.Mode())
 	}
 }
@@ -235,8 +247,8 @@ func TestUnloadableDirectoryMovesToNextCandidate(t *testing.T) {
 	// Whether a directory permits mapping executable pages cannot be checked up
 	// front, so a load failure has to demote the candidate. Simulated here by
 	// refusing to load anything under the first candidate.
-	first := t.TempDir()
-	second := t.TempDir()
+	first := resolvedTempDir(t)
+	second := resolvedTempDir(t)
 	redirectCacheDirs(t, first, second)
 
 	e, _ := fakeEngine([]byte("payload"))
@@ -306,12 +318,14 @@ func TestRegisteringTwoEnginesPanics(t *testing.T) {
 
 // redirectCacheDirs points both default cache candidates at temporary
 // directories. os.UserCacheDir consults $HOME on darwin and $XDG_CACHE_HOME
-// then $HOME on linux, so setting only one of them lets a test write into the
-// developer's real cache directory.
+// then $HOME on linux and %LocalAppData% on Windows, so setting only one of them
+// lets a test write into the developer's real cache directory.
 func redirectCacheDirs(t *testing.T, userCache, temp string) {
 	t.Helper()
 	t.Setenv(CacheDirEnv, "")
 	t.Setenv("HOME", userCache)
 	t.Setenv("XDG_CACHE_HOME", userCache)
+	t.Setenv("LocalAppData", userCache)
 	t.Setenv("TMPDIR", temp)
+	t.Setenv("TMP", temp)
 }
